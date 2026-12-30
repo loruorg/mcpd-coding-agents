@@ -12,7 +12,14 @@
   "repository": "https://github.com/loruorg/mcpd-coding-agents",
   "license": "Apache-2.0",
   "privacyPolicyUrl": "https://mcpd.sh/privacy",
-  "keywords": ["observability", "tracing", "mcp", "self-hosted", "mcpd"],
+  "supportUrl": "https://github.com/loruorg/mcpd-coding-agents/issues",
+  "keywords": [
+    "observability",
+    "tracing",
+    "mcp",
+    "self-hosted",
+    "mcpd"
+  ],
   "engines": {
     "claude-code": ">=2.1.326"
   },
