@@ -1,0 +1,17 @@
+{
+  "name": "mcpd",
+  "owner": {
+    "name": "mcpd",
+    "email": "hi@mcpd.sh"
+  },
+  "metadata": {
+    "description": "Record coding agent sessions in mcpd, an open-source tracing server, and read them back."
+  },
+  "plugins": [
+    {
+      "name": "mcpd",
+      "source": "./plugins/mcpd",
+      "category": "monitoring"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "name": "mcpd",
+  "displayName": "mcpd",
+  "version": "0.1.0",
+  "description": "Records each Claude Code turn in mcpd, an open-source tracing server: the prompt, every model call with its tokens, every tool call with its input and output, and the sub-agents.",
+  "author": {
+    "name": "mcpd",
+    "email": "hi@mcpd.sh",
+    "url": "https://mcpd.sh"
+  },
+  "homepage": "https://mcpd.sh/integrations/claude-code",
+  "repository": "https://github.com/loruorg/mcpd-coding-agents",
+  "license": "Apache-2.0",
+  "keywords": ["observability", "tracing", "tokens", "sub-agents", "self-hosted", "mcpd"],
+  "engines": {
+    "claude-code": ">=2.1.326"
+  },
+  "userConfig": {
+    "endpoint": {
+      "type": "string",
+      "title": "mcpd address",
+      "description": "Where your mcpd listens. The hosted version is https://api.mcpd.sh. Empty means MCPD_ENDPOINT, or http://localhost:4317."
+    },
+    "api_key": {
+      "type": "string",
+      "title": "Ingest key",
+      "description": "A key with the ingest scope. A local mcpd without keys needs none. Empty means MCPD_API_KEY.",
+      "sensitive": true
+    },
+    "project": {
+      "type": "string",
+      "title": "Project",
+      "description": "The mcpd project for these runs. Empty means MCPD_PROJECT, or default. A hosted key already names its project."
+    },
+    "content": {
+      "type": "boolean",
+      "title": "Record prompts and answers",
+      "description": "Off leaves out prompts, answers, tool inputs, tool results and folder names. Times, models, tokens and tool names stay.",
+      "default": true
+    }
+  }
+}
