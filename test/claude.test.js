@@ -137,7 +137,10 @@ test('marks a turn that the user stopped, and one whose request failed', async (
 test('keeps the total of the cache writes when Claude Code does not split it', async () => {
   const row = answers('Hi')
   const usage = { input_tokens: 1, cache_creation_input_tokens: 5, output_tokens: 2 }
-  const spans = await recordRows([says('Hello', { promptId: 'p1' }), { ...row, message: { ...row.message, usage } }])
+  const spans = await recordRows([
+    says('Hello', { promptId: 'p1' }),
+    { ...row, message: { ...row.message, usage } },
+  ])
   assert.deepEqual(spans[1]?.usage?.input_details, { text: 1, cache_write: 5 })
 })
 
