@@ -107,6 +107,8 @@ A second plugin connects Claude Code to the MCP server of mcpd, so that Claude c
 /plugin install mcpd-mcp --marketplace loruorg/mcpd-coding-agents
 ```
 
+It needs a key with the read scope when your mcpd has keys. The [mcpd skill](https://github.com/loruorg/mcpd/tree/main/skills/mcpd) and [the guide for coding agents](https://mcpd.sh/docs/agents) tell an agent how to read runs and how to trace an app of yours.
+
 ## Development
 
 The plugins are plain JavaScript with types in comments. There is no build.
