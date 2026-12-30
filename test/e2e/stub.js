@@ -28,6 +28,7 @@ const PLANS = [
     word: /late fee/,
     steps: [
       { say: 'I give the search to a sub-agent.', agent: TASK },
+      { wait: true },
       { say: 'A late return costs 5 a day, and the first hour is free.' },
     ],
   },
@@ -47,9 +48,15 @@ const PLANS = [
   { word: /slowly/, steps: [{ say: 'word '.repeat(300), slow: true }] },
 ]
 
-/** @param {string} prompt @param {number} done @returns {Step} */
-const stepFor = (prompt, done) => {
-  const steps = PLANS.find(({ word }) => word.test(prompt))?.steps ?? [{ say: 'Hello from the stub.' }]
+/**
+ * @param {string} prompt
+ * @param {number} done how many steps of this turn are behind us
+ * @param {boolean} canWait Codex has a tool that waits for a sub-agent
+ * @returns {Step}
+ */
+const stepFor = (prompt, done, canWait) => {
+  const plan = PLANS.find(({ word }) => word.test(prompt))?.steps ?? [{ say: 'Hello from the stub.' }]
+  const steps = plan.filter((step) => canWait || !step.wait)
   return steps[Math.min(done, steps.length - 1)] ?? {}
 }
 
@@ -82,7 +89,9 @@ const answerAnthropic = async (request, response, project) => {
   const last = messages.findLastIndex(({ role, content }) => role === 'user' && !isResult(content))
   const done = messages.slice(last + 1).filter(({ role }) => role === 'assistant').length
   // Requests without tools are for a title or a check.
-  const step = request.tools?.length ? stepFor(wordsOf(messages[last]?.content), done) : { say: 'Pedal Hire' }
+  const step = request.tools?.length
+    ? stepFor(wordsOf(messages[last]?.content), done, false)
+    : { say: 'Pedal Hire' }
   count += 1
   /** @type {{ name: string, input: Record<string, string> }[]} */
   const tools = (step.run ?? []).map((command) => ({
@@ -152,13 +161,13 @@ const answerOpenAI = async (request, response) => {
   const { input } = request
   const last = input.findLastIndex(
     (item) =>
-      item.type === 'agent_message' ||
+      (item.type === 'agent_message' && !wordsOf(item.content).includes('FINAL_ANSWER')) ||
       (item.role === 'user' && !/^\s*(<environment|<user|# AGENTS)/.test(wordsOf(item.content))),
   )
   const later = input.slice(last + 1)
   const isCall = (/** @type {{ type?: string } | undefined} */ item) => item?.type?.endsWith('_call') === true
   const done = later.filter((item, index) => isCall(item) && !isCall(later[index - 1])).length
-  const step = stepFor(wordsOf(input[last]?.content) || JSON.stringify(input[last] ?? ''), done)
+  const step = stepFor(wordsOf(input[last]?.content) || JSON.stringify(input[last] ?? ''), done, true)
   count += 1
   /** @type {Record<string, unknown>[]} */
   const output = []
@@ -193,6 +202,7 @@ const answerOpenAI = async (request, response) => {
   }
   if (step.agent)
     call('spawn_agent', { message: step.agent, task_name: 'late_fees', fork_turns: 'none' }, 'collaboration')
+  if (step.wait) call('wait_agent', { timeout_ms: 20_000 }, 'collaboration')
   const usage = {
     input_tokens: 9_000 + input.length * 150,
     input_tokens_details: { cached_tokens: 8_000 },

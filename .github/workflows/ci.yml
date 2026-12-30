@@ -53,7 +53,7 @@ jobs:
           MCPD_TEST_ENDPOINT: http://127.0.0.1:${{ job.services.mcpd.ports['4317'] }}
           MCPD_REQUIRE_LIVE: "1"
   e2e:
-    name: The real ${{ matrix.tool }}
+    name: The real ${{ matrix.package }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
