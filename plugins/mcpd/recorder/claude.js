@@ -1,6 +1,8 @@
+import { readAgents } from './agents.js'
 import { idOf } from './ids.js'
 import { asCount, asObject, asObjects, asString, compact, parseObject } from './json.js'
 import { clip, tidy } from './payload.js'
+import { latest } from './times.js'
 
 /**
  * Reads a Claude Code transcript: one JSON object per line, in the order things
@@ -161,9 +163,6 @@ const answerOf = (rows) => ({
 
 /** @param {JsonObject} row */
 const timeOf = (row) => asString(row['timestamp'])
-
-/** @param {...(string | undefined)} times */
-const latest = (...times) => times.reduce((last, time) => (time !== undefined && time > (last ?? '') ? time : last), undefined)
 
 /** @param {JsonObject | undefined} result the `tool_result` block @returns {string} */
 const resultText = (result) => {
@@ -449,38 +448,28 @@ export const readClaude = async (sessionId, rows, known, context) => {
   }
   adopt()
   const done = new Set([...files.values()].flatMap(({ path, isDone }) => (isDone ? [path] : [])))
-  // A sub-agent can start sub-agents of its own, so the list grows on the way.
-  const seen = new Set()
-  for (let path = Object.keys(agents)[0]; path !== undefined; path = Object.keys(agents).find((key) => !seen.has(key))) {
-    seen.add(path)
-    const agent = agents[path]
-    const size = await context.size(path)
-    if (agent === undefined || size === undefined || size === agent.size) continue
-    const text = (await context.readText(path)) ?? ''
-    const values = text.split('\n').flatMap((line) => parseObject(line) ?? [])
-    const runs = splitTurns(values.map((value, index) => ({ value, start: index, end: index })))
+  const more = await readAgents(agents, context, async (path, agent, agentRows) => {
+    const runs = splitTurns(agentRows)
     const tail = runs.at(-1)
-    const isRunning =
-      tail !== undefined && !context.isFinal && !done.has(path) && !isEnded(tail.rows)
+    const isDone = done.has(path)
+    const isRunning = tail !== undefined && !context.isFinal && !isDone && !isEnded(tail.rows)
     const finished = isRunning ? runs.slice(0, -1) : runs
+    /** @type {Span[]} */
+    const found = []
     for (const [index, run] of finished.entries()) {
       if (index < agent.runs) continue
-      const place = {
-        traceId: agent.traceId,
-        parentId: agent.parentSpanId,
-        name: agent.name,
-        key: `${path}#${index}`,
-        isDone: done.has(path),
-      }
-      spans.push(
+      const { traceId, parentSpanId: parentId, name } = agent
+      const place = { traceId, parentId, name, key: `${path}#${index}`, isDone }
+      found.push(
         ...(await readTurn(run, place, sessionId, context, (toolUseId, spanId) => {
-          tools.set(toolUseId, { traceId: agent.traceId, spanId })
+          tools.set(toolUseId, { traceId, spanId })
         })),
       )
     }
-    agents[path] = { ...agent, runs: finished.length, size: isRunning ? agent.size : size }
     adopt()
-  }
+    return { spans: found, runs: finished.length, isRunning }
+  })
+  spans.push(...more)
 
   return { spans, next: isOpen && last !== undefined ? last.start : end, agents }
 }

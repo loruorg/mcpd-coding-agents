@@ -72,6 +72,8 @@ export interface Context {
   path: string
   /** A whole file, or undefined when it is missing. */
   readText: (path: string) => Promise<string | undefined>
+  /** The first lines of a file, where a session says what wrote it. */
+  readHead: (path: string) => Promise<string>
   size: (path: string) => Promise<number | undefined>
   list: (path: string) => Promise<string[]>
   /** True when nothing more will be written: an open turn was cut off. */

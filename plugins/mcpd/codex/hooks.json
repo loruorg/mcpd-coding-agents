@@ -1,0 +1,77 @@
+{
+  "description": "Hands each finished turn to a separate process that records it in mcpd.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\"",
+            "commandWindows": "node \"%PLUGIN_ROOT%\\codex\\hook.js\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\"",
+            "commandWindows": "node \"%PLUGIN_ROOT%\\codex\\hook.js\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\"",
+            "commandWindows": "node \"%PLUGIN_ROOT%\\codex\\hook.js\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\"",
+            "commandWindows": "node \"%PLUGIN_ROOT%\\codex\\hook.js\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\"",
+            "commandWindows": "node \"%PLUGIN_ROOT%\\codex\\hook.js\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\"",
+            "commandWindows": "node \"%PLUGIN_ROOT%\\codex\\hook.js\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

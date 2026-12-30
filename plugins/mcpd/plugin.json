@@ -1,0 +1,31 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mcpd",
+  "version": "0.1.0",
+  "description": "Records each Codex turn in mcpd, an open-source tracing server: the prompt, every model call with its tokens, every command and tool call, and the sub-agents.",
+  "author": {
+    "name": "mcpd",
+    "email": "hi@mcpd.sh",
+    "url": "https://mcpd.sh"
+  },
+  "homepage": "https://mcpd.sh/integrations/codex",
+  "repository": "https://github.com/loruorg/mcpd-coding-agents",
+  "license": "Apache-2.0",
+  "keywords": ["observability", "tracing", "tokens", "sub-agents", "self-hosted", "mcpd"],
+  "extensions": {
+    "com.openai": {
+      "hooks": "./codex/hooks.json",
+      "interface": {
+        "displayName": "mcpd",
+        "shortDescription": "Record each Codex turn in mcpd",
+        "longDescription": "Records each Codex turn in mcpd, an open-source tracing server: the prompt, every model call with its tokens and cost, every command and tool call, and the sub-agents. The data goes to the mcpd that you name, on your machine or hosted.",
+        "developerName": "mcpd",
+        "category": "Developer Tools",
+        "capabilities": ["Read"],
+        "websiteURL": "https://mcpd.sh",
+        "privacyPolicyURL": "https://mcpd.sh/privacy",
+        "termsOfServiceURL": "https://mcpd.sh/terms"
+      }
+    }
+  }
+}

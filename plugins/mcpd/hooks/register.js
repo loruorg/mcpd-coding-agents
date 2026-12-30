@@ -126,20 +126,19 @@ const warn = ($, error) => {
  *
  * @param {Engine} $
  * @param {ReturnType<typeof createRecorder>} recorder
- * @param {boolean} isInTurn
  */
-const followSession = async ($, recorder, isInTurn) => {
+const followSession = async ($, recorder) => {
   const sessionId = await $.session.id()
-  await recorder.follow(sessionId, await findTranscript($, sessionId), isInTurn)
+  await recorder.follow(sessionId, await findTranscript($, sessionId), false)
   return sessionId
 }
 
-/** @param {Engine} $ @param {import('claude-code').PluginOptions} options @param {boolean} isInTurn */
-const follow = async ($, options, isInTurn) => {
+/** @param {Engine} $ @param {import('claude-code').PluginOptions} options @param {boolean} isStart */
+const follow = async ($, options, isStart) => {
   try {
     const recorder = await recorderOf($, options)
-    const sessionId = await followSession($, recorder, isInTurn)
-    if (!isInTurn) await recorder.catchUp(sessionId)
+    const sessionId = await followSession($, recorder)
+    if (isStart) await recorder.catchUp(sessionId)
   } catch (error) {
     warn($, error)
   }
@@ -149,7 +148,7 @@ const follow = async ($, options, isInTurn) => {
 const recordTurn = async ($, options, attempt) => {
   try {
     const recorder = await recorderOf($, options)
-    const sessionId = await followSession($, recorder, true)
+    const sessionId = await followSession($, recorder)
     if ((await recorder.record(sessionId, false)) === 0) recordLater($, options, attempt + 1)
   } catch (error) {
     warn($, error)
@@ -169,7 +168,7 @@ function recordLater($, options, attempt) {
 export const register = (on, options) => {
   on('session.start', ($, e, next) => {
     $.clock.after(0, () => {
-      queue = queue.then(() => follow($, options, false))
+      queue = queue.then(() => follow($, options, true))
     })
     return next(e)
   })
@@ -177,7 +176,7 @@ export const register = (on, options) => {
   on('turn.start', ($, e, next) => {
     if (e.agentId === undefined) {
       $.clock.after(0, () => {
-        queue = queue.then(() => follow($, options, true))
+        queue = queue.then(() => follow($, options, false))
       })
     }
     return next(e)

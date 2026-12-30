@@ -1,0 +1,20 @@
+{
+  "name": "mcpd",
+  "interface": {
+    "displayName": "mcpd"
+  },
+  "plugins": [
+    {
+      "name": "mcpd",
+      "source": {
+        "source": "local",
+        "path": "./plugins/mcpd"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

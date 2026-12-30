@@ -13,6 +13,7 @@ import { parseObject } from './json.js'
  */
 
 const CHUNK = 4 * 1024 * 1024
+const HEAD = 1024 * 1024
 /** What is read at most. After weeks without mcpd, the oldest turns are left out. */
 const MAX_BACKLOG = 64 * 1024 * 1024
 const DAY = 24 * 60 * 60 * 1000
@@ -74,11 +75,16 @@ export const createRecorder = (host, reader, settings) => {
     return new TextDecoder().decode(await readBytes(host, path, from, size))
   }
 
+  /** @param {string} path */
+  const readHead = async (path) =>
+    new TextDecoder().decode(await readBytes(host, path, 0, Math.min(HEAD, (await host.size(path)) ?? 0)))
+
   /** @param {string} path @param {boolean} isFinal @returns {import('./types').Context} */
   const contextOf = (path, isFinal) => ({
     settings,
     path,
     readText,
+    readHead,
     size: host.size,
     list: host.list,
     isFinal,
@@ -121,22 +127,23 @@ export const createRecorder = (host, reader, settings) => {
     record,
 
     /**
-     * Notes where to start in a session file, so that only later turns are
-     * recorded. A session that is known already keeps its place.
+     * Notes where to start in a session file: at the turn that is under way, or
+     * at the end. What was said before the plugin came is not recorded. A
+     * session that is known already keeps its place.
      *
      * @param {string} sessionId
      * @param {string} path
-     * @param {boolean} isInTurn a turn may have begun already, and it counts
+     * @param {boolean} isNew nothing was said in this session before now
      */
-    follow: async (sessionId, path, isInTurn) => {
+    follow: async (sessionId, path, isNew) => {
       const known = await host.loadState(sessionId)
       if (known?.path === path) return
       const size = (await host.size(path)) ?? 0
-      let offset = known?.offset ?? size
-      if (known === undefined && isInTurn && size > 0) {
+      let offset = known?.offset ?? 0
+      if (known === undefined && !isNew && size > 0) {
         const from = Math.max(0, size - CHUNK)
         const rows = rowsOf(await readBytes(host, path, from, size), from)
-        offset = (await reader(sessionId, rows, {}, contextOf(path, false))).next
+        offset = rows.length === 0 ? size : (await reader(sessionId, rows, {}, contextOf(path, false))).next
       }
       await host.saveState(sessionId, { path, offset, agents: known?.agents ?? {}, at: host.now() })
     },
@@ -145,8 +152,10 @@ export const createRecorder = (host, reader, settings) => {
      * Records what earlier sessions left behind, and forgets the old ones.
      *
      * @param {string} current the session that runs now
+     * @returns {Promise<number>} how many spans went out
      */
     catchUp: async (current) => {
+      let sent = 0
       for (const sessionId of await host.listStates()) {
         const state = sessionId === current ? undefined : await host.loadState(sessionId)
         if (state === undefined) continue
@@ -156,10 +165,11 @@ export const createRecorder = (host, reader, settings) => {
         // an open turn was cut off and the session is over.
         const isOver = age > DAY
         if (size !== undefined && age < MAX_AGE && (isOver || (size > state.offset && age > QUIET))) {
-          await record(sessionId, isOver)
+          sent += await record(sessionId, isOver)
         }
         if (size === undefined || isOver) await host.saveState(sessionId, undefined)
       }
+      return sent
     },
   }
 }

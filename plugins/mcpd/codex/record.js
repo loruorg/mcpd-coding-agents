@@ -1,0 +1,63 @@
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { readCodex } from '../recorder/codex.js'
+import { parseObject } from '../recorder/json.js'
+import { createNodeHost } from '../recorder/node-host.js'
+import { createRecorder } from '../recorder/recorder.js'
+import { settingsFrom } from '../recorder/settings.js'
+import { clearNotice, leaveNotice } from './notice.js'
+
+/** The end of a turn is written after the Stop hooks, which can prolong it. */
+const WAITS = [200, 800, 3_000, 10_000]
+
+const readSettings = async () => {
+  const home = process.env['CODEX_HOME'] || join(homedir(), '.codex')
+  const file = join(home, 'mcpd.json')
+  const text = await readFile(file, 'utf8').catch(() => undefined)
+  const saved = text === undefined ? undefined : parseObject(text)
+  if (text !== undefined && saved === undefined) throw new Error(`${file} is not a JSON object. Correct it.`)
+  return settingsFrom({
+    endpoint: saved?.['endpoint'],
+    apiKey: saved?.['api_key'],
+    project: saved?.['project'],
+    content: saved?.['content'],
+    env: process.env,
+  })
+}
+
+/**
+ * @param {string} data
+ * @param {string} event
+ * @param {string} sessionId
+ * @param {string} path
+ * @param {string} source how the session started, at its start
+ * @returns {Promise<boolean>} true when mcpd took something
+ */
+const record = async (data, event, sessionId, path, source) => {
+  const recorder = createRecorder(createNodeHost(data), readCodex, await readSettings())
+  await recorder.follow(sessionId, path, source === 'startup')
+  if (event === 'UserPromptSubmit') return false
+  if (event === 'SessionStart') return (await recorder.catchUp(sessionId)) > 0
+  if (event === 'SessionEnd') {
+    await sleep(WAITS[0])
+    return (await recorder.record(sessionId, true)) > 0
+  }
+  for (const wait of WAITS) {
+    await sleep(wait)
+    if ((await recorder.record(sessionId, false)) > 0) return true
+  }
+  return false
+}
+
+const [, , event, sessionId, path, source = ''] = process.argv
+const data = process.env['PLUGIN_DATA']
+if (event !== undefined && sessionId !== undefined && path !== undefined && data) {
+  try {
+    if (await record(data, event, sessionId, path, source)) await clearNotice(data)
+  } catch (error) {
+    await leaveNotice(data, error instanceof Error ? error.message : String(error))
+  }
+}

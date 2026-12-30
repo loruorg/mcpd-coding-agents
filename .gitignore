@@ -2,3 +2,4 @@ node_modules/
 .DS_Store
 .claude-plugin/types/
 coverage/
+plugins/*/tsconfig.json
