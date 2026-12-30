@@ -62,6 +62,9 @@ jobs:
         include:
           - tool: claude
             package: "@anthropic-ai/claude-code"
+          # The oldest version that the manifest allows.
+          - tool: claude
+            package: "@anthropic-ai/claude-code@2.1.326"
           - tool: codex
             package: "@openai/codex"
     services:

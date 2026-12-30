@@ -26,11 +26,27 @@ const start = async (files, options = {}) => {
   /** @type {Map<string, Hook>} */
   const hooks = new Map()
   let sessionId = SESSION
+  let timers = 0
+  let lastCall = performance.now()
   /** @type {EngineInterface} */
   const engine = {
-    // The waits are seconds long. A test does not need them.
-    clock: { after: (ms, fn) => ({ cancel: clearTimeout.bind(undefined, setTimeout(fn, ms / 100)) }) },
-    env: { get: async (name) => (name === 'HOME' ? '/home/dev' : undefined) },
+    clock: {
+      // The waits are seconds long. A test does not need them.
+      after: (ms, fn) => {
+        timers += 1
+        const timer = setTimeout(() => {
+          timers -= 1
+          fn()
+        }, ms / 100)
+        return { cancel: () => clearTimeout(timer) }
+      },
+    },
+    env: {
+      get: async (name) => {
+        lastCall = performance.now()
+        return name === 'HOME' ? '/home/dev' : undefined
+      },
+    },
     fs: {
       exists: async (path) => files[path] !== undefined,
       list: async (path) => (await world.host.list(path)).map((name) => ({ name })),
@@ -46,8 +62,14 @@ const start = async (files, options = {}) => {
     http: { fetch: async (url, init) => world.host.post(url, init.headers, init.body) },
     session: { id: async () => sessionId, root: async () => '/work/pedal-hire' },
     store: {
-      get: async (key) => store.get(key),
-      set: async (key, value) => store.set(key, JSON.parse(JSON.stringify(value))),
+      get: async (key) => {
+        lastCall = performance.now()
+        return store.get(key)
+      },
+      set: async (key, value) => {
+        lastCall = performance.now()
+        store.set(key, JSON.parse(JSON.stringify(value)))
+      },
       delete: async (key) => store.delete(key),
       keys: async () => [...store.keys()],
     },
@@ -69,7 +91,8 @@ const start = async (files, options = {}) => {
       assert.ok(hook, `no hook on ${event}`)
       const result = {}
       assert.equal(await hook(engine, e, async () => result), result, 'the hook changes nothing')
-      await sleep(150)
+      // The module works on after the hook returned. Wait until it is quiet.
+      while (timers > 0 || performance.now() - lastCall < 100) await sleep(10)
     },
   }
 }
