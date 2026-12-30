@@ -149,7 +149,8 @@ const recordTurn = async ($, options, attempt) => {
   try {
     const recorder = await recorderOf($, options)
     const sessionId = await followSession($, recorder)
-    if ((await recorder.record(sessionId, false)) === 0) recordLater($, options, attempt + 1)
+    const { isSettled } = await recorder.record(sessionId, false)
+    if (!isSettled) recordLater($, options, attempt + 1)
   } catch (error) {
     warn($, error)
   }
@@ -183,9 +184,8 @@ export const register = (on, options) => {
   })
 
   on('turn.complete', ($, e, next) => {
-    // A sub-agent that ran inside a turn is recorded with that turn. This is
-    // for one that went on in the background after it.
-    recordLater($, options, e.agentId === undefined ? 0 : WAITS.length - 1)
+    // Also for a sub-agent, which can go on in the background after its turn.
+    recordLater($, options, 0)
     return next(e)
   })
 

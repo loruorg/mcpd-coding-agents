@@ -21,6 +21,8 @@ import { earliest, latest } from './times.js'
 const SERVICE = 'claude-code'
 /** A tool's result is on the tool's own span. The model call shows its start. */
 const PREVIEW = 2_000
+/** Claude Code marks a sub-agent as finished before it writes the last rows. */
+const QUIET = 1_000
 const INTERRUPTED = '[Request interrupted by user'
 
 /** @param {JsonObject} row */
@@ -463,11 +465,15 @@ export const readClaude = async (sessionId, rows, known, context) => {
   }
   adopt()
   const done = new Set([...files.values()].flatMap(({ path, isDone }) => (isDone ? [path] : [])))
+  let isSettled = !isOpen
   const more = await readAgents(agents, context, async (path, agent, agentRows) => {
     const runs = splitTurns(agentRows)
     const tail = runs.at(-1)
-    const isDone = done.has(path)
+    const isMarked = done.has(path)
+    const last = latest(...(tail?.rows ?? []).map(timeOf))
+    const isDone = isMarked && last !== undefined && context.now() - Date.parse(last) > QUIET
     const isRunning = tail !== undefined && !context.isFinal && !isDone && !isEnded(tail.rows)
+    if (isRunning && isMarked) isSettled = false
     const finished = isRunning ? runs.slice(0, -1) : runs
     /** @type {Span[]} */
     const found = []
@@ -486,5 +492,5 @@ export const readClaude = async (sessionId, rows, known, context) => {
   })
   spans.push(...more)
 
-  return { spans, next: isOpen && last !== undefined ? last.start : end, agents }
+  return { spans, next: isOpen && last !== undefined ? last.start : end, agents, isSettled }
 }

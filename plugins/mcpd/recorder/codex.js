@@ -573,5 +573,10 @@ export const readCodex = async (sessionId, rows, known, context) => {
   })
   spans.push(...more)
 
-  return { spans, next: isOpen && last !== undefined ? last.start : (rows.at(-1)?.end ?? 0), agents }
+  return {
+    spans,
+    next: isOpen && last !== undefined ? last.start : (rows.at(-1)?.end ?? 0),
+    agents,
+    isSettled: !isOpen,
+  }
 }

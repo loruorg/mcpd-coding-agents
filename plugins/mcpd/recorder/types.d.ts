@@ -78,6 +78,7 @@ export interface Context {
   readHead: (path: string) => Promise<string>
   size: (path: string) => Promise<number | undefined>
   list: (path: string) => Promise<string[]>
+  now: () => number
   /** True when nothing more will be written: an open turn was cut off. */
   isFinal: boolean
 }
@@ -95,6 +96,8 @@ export interface Reading {
   /** Where the next reading starts: the first byte that is not recorded yet. */
   next: number
   agents: Agents
+  /** False when more is about to be written, so it is worth another look. */
+  isSettled: boolean
 }
 
 /** Where a sub-agent's spans hang, and how much of its file is recorded. */

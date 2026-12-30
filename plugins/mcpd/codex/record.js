@@ -40,17 +40,20 @@ const record = async (data, event, sessionId, path, source) => {
   const recorder = createRecorder(createNodeHost(data), readCodex, await readSettings())
   await recorder.follow(sessionId, path, source === 'startup')
   // A turn that failed or was cut off without a hook of its own is read here.
-  if (event === 'UserPromptSubmit') return (await recorder.record(sessionId, false)) > 0
+  if (event === 'UserPromptSubmit') return (await recorder.record(sessionId, false)).sent > 0
   if (event === 'SessionStart') return (await recorder.catchUp(sessionId)) > 0
   if (event === 'SessionEnd') {
     await sleep(WAITS[0])
-    return (await recorder.record(sessionId, true)) > 0
+    return (await recorder.record(sessionId, true)).sent > 0
   }
+  let hasSent = false
   for (const wait of WAITS) {
     await sleep(wait)
-    if ((await recorder.record(sessionId, false)) > 0) return true
+    const { sent, isSettled } = await recorder.record(sessionId, false)
+    hasSent ||= sent > 0
+    if (isSettled) break
   }
-  return false
+  return hasSent
 }
 
 const [, , event, sessionId, path, source = ''] = process.argv

@@ -44,10 +44,10 @@ const setUp = (files) => {
 test('sends each turn once, with the key', async () => {
   const { recorder, files, spans, requests } = setUp({ [PATH]: asks(1) + answers(1) })
   await recorder.follow('s1', PATH, true)
-  assert.equal(await recorder.record('s1', false), 2)
-  assert.equal(await recorder.record('s1', false), 0)
+  assert.equal((await recorder.record('s1', false)).sent, 2)
+  assert.equal((await recorder.record('s1', false)).sent, 0)
   files[PATH] += asks(2) + answers(2)
-  assert.equal(await recorder.record('s1', false), 2)
+  assert.equal((await recorder.record('s1', false)).sent, 2)
   assert.deepEqual(
     spans.filter((span) => span.is_root).map((span) => span.input),
     ['Question 1', 'Question 2'],
@@ -60,11 +60,11 @@ test('waits for the end of a turn, and for the end of a line', async () => {
   const answer = answers(1)
   const { recorder, files, spans } = setUp({ [PATH]: asks(1) })
   await recorder.follow('s1', PATH, true)
-  assert.equal(await recorder.record('s1', false), 0)
+  assert.equal((await recorder.record('s1', false)).sent, 0)
   files[PATH] += answer.slice(0, 60)
-  assert.equal(await recorder.record('s1', false), 0)
+  assert.equal((await recorder.record('s1', false)).sent, 0)
   files[PATH] += answer.slice(60)
-  assert.equal(await recorder.record('s1', false), 2)
+  assert.equal((await recorder.record('s1', false)).sent, 2)
   assert.equal(spans[0]?.output, 'Answer 1 \u{1F6B2}')
 })
 
@@ -102,7 +102,7 @@ test('keeps a turn in the file until mcpd is back', async () => {
   }
   assert.equal(spans.length, 0)
   mcpd.answer = works
-  assert.equal(await recorder.record('s1', false), 2)
+  assert.equal((await recorder.record('s1', false)).sent, 2)
 })
 
 test('moves on from a turn that mcpd will never take', async () => {
@@ -116,13 +116,13 @@ test('moves on from a turn that mcpd will never take', async () => {
   await assert.rejects(recorder.record('s1', false), /over the plan/)
   mcpd.answer = works
   files[PATH] += asks(3) + answers(3)
-  assert.equal(await recorder.record('s1', false), 2)
+  assert.equal((await recorder.record('s1', false)).sent, 2)
 })
 
 test('records a turn that was cut off when the session is over', async () => {
   const { recorder, spans } = setUp({ [PATH]: asks(1) + answers(1).replace('end_turn', 'tool_use') })
   await recorder.follow('s1', PATH, true)
-  assert.equal(await recorder.record('s1', true), 2)
+  assert.equal((await recorder.record('s1', true)).sent, 2)
   assert.equal(spans[0]?.status, 'cancelled')
 })
 

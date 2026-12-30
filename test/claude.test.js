@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readClaude } from '../plugins/mcpd/recorder/claude.js'
-import { loadFixture, outline, pathWhere, recordAll } from './helpers.js'
+import { createRecorder } from '../plugins/mcpd/recorder/recorder.js'
+import { createHost, loadFixture, outline, pathWhere, recordAll, SETTINGS } from './helpers.js'
 
 /** @param {string} name @param {{ content?: boolean, project?: string }} [settings] */
 const record = async (name, settings) => {
@@ -92,6 +93,26 @@ test('hangs a sub-agent under the call that started it, also when it ends later'
   const woken = spans.filter((span) => span.is_root)[1]
   assert.match(String(woken?.input), /^Agent "Find late fee rules"/)
   assert.equal(woken?.metadata?.['started_by'], 'task-notification')
+})
+
+test('waits for the last rows of a sub-agent that is marked as finished', async () => {
+  const files = await loadFixture('claude/agent')
+  const path = pathWhere(files, (file) => !file.includes('/subagents/'))
+  const agent = pathWhere(files, (file) => file.includes('/subagents/') && file.endsWith('.jsonl'))
+  const whole = files[agent] ?? ''
+  files[agent] = whole.split('\n').slice(0, -2).join('\n')
+  const { host, spans, mcpd } = createHost(files)
+  mcpd.now = Date.parse('2026-12-30T10:49:50.600Z')
+  const recorder = createRecorder(host, readClaude, SETTINGS)
+  await recorder.follow('s1', path, true)
+  assert.equal((await recorder.record('s1', false)).isSettled, false)
+  assert.equal(outline(spans).includes('    general-purpose agent_run ok'), false)
+  files[agent] = whole
+  assert.deepEqual(await recorder.record('s1', false), { sent: 4, isSettled: true })
+  assert.equal(
+    spans.find((span) => span.name === 'general-purpose')?.output,
+    'Late fees: 5 for each day. The first hour is free.',
+  )
 })
 
 test('marks a turn that the user stopped, and one whose request failed', async () => {

@@ -87,6 +87,7 @@ export const createRecorder = (host, reader, settings) => {
     readHead,
     size: host.size,
     list: host.list,
+    now: host.now,
     isFinal,
   })
 
@@ -96,12 +97,12 @@ export const createRecorder = (host, reader, settings) => {
    *
    * @param {string} sessionId
    * @param {boolean} isFinal the session is over, so an open turn was cut off
-   * @returns {Promise<number>} how many spans went out
+   * @returns {Promise<{ sent: number, isSettled: boolean }>}
    */
   const record = async (sessionId, isFinal) => {
     const state = await host.loadState(sessionId)
     const size = state === undefined ? undefined : await host.size(state.path)
-    if (state === undefined || size === undefined) return 0
+    if (state === undefined || size === undefined) return { sent: 0, isSettled: false }
     const from = size - state.offset > MAX_BACKLOG ? size - MAX_BACKLOG : state.offset
     const rows = rowsOf(await readBytes(host, state.path, from, size), from)
     const reading = await reader(sessionId, rows, state.agents, contextOf(state.path, isFinal))
@@ -120,7 +121,7 @@ export const createRecorder = (host, reader, settings) => {
       throw error
     }
     await host.saveState(sessionId, next)
-    return reading.spans.length
+    return { sent: reading.spans.length, isSettled: reading.isSettled }
   }
 
   return {
@@ -165,7 +166,7 @@ export const createRecorder = (host, reader, settings) => {
         // an open turn was cut off and the session is over.
         const isOver = age > DAY
         if (size !== undefined && age < MAX_AGE && (isOver || (size > state.offset && age > QUIET))) {
-          sent += await record(sessionId, isOver)
+          sent += (await record(sessionId, isOver)).sent
         }
         if (size === undefined || isOver) await host.saveState(sessionId, undefined)
       }
