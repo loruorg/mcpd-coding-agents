@@ -2,7 +2,7 @@ import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'nod
 import { join } from 'node:path'
 import process from 'node:process'
 
-/** @typedef {import('./types').SessionState} SessionState */
+/** @typedef {import('./types.js').SessionState} SessionState */
 
 const POST_TIMEOUT = 10_000
 
@@ -13,7 +13,7 @@ const isMissing = (error) => error instanceof Error && 'code' in error && error.
  * The files, the network and the clock of Node, for the recorder.
  *
  * @param {string} dataFolder where the place in each session file is kept
- * @returns {import('./types').Host}
+ * @returns {import('./types.js').Host}
  */
 export const createNodeHost = (dataFolder) => {
   const folder = join(dataFolder, 'sessions')

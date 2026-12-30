@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "mcpd": {
+      "type": "http",
+      "url": "${user_config.url}",
+      "headers": {
+        "Authorization": "Bearer ${user_config.read_key}"
+      }
+    }
+  }
+}

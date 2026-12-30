@@ -1,7 +1,7 @@
 import { idOf } from './ids.js'
 import { asCount, asObjects, asString, parseObject } from './json.js'
 
-/** @typedef {import('./types').Span} Span */
+/** @typedef {import('./types.js').Span} Span */
 
 /** mcpd takes 10,000 signals and 32 MiB in a request. Smaller ones fail alone. */
 const MAX_SPANS = 1_000
@@ -43,15 +43,17 @@ function* batchesOf(spans) {
  * batch that mcpd does not take.
  *
  * @param {Span[]} spans
- * @param {import('./types').Settings} settings
- * @param {import('./types').Host['post']} post
+ * @param {import('./types.js').Settings} settings
+ * @param {import('./types.js').Host['post']} post
  */
 export const deliver = async (spans, settings, post) => {
   /** @type {Record<string, string>} */
   const headers = { 'content-type': 'application/json' }
   if (settings.apiKey !== undefined) headers['authorization'] = `Bearer ${settings.apiKey}`
   for (const batch of batchesOf(spans)) {
-    const list = JSON.stringify(batch.map((span) => ({ ...span, is_event: false, received_at: span.end_time })))
+    const list = JSON.stringify(
+      batch.map((span) => ({ ...span, is_event: false, received_at: span.end_time })),
+    )
     const body = `{"ingest_key":"${await idOf(32, list)}","spans":${list}}`
     const { status, text } = await post(ingestUrl(settings.endpoint), headers, body).catch(() => {
       throw new DeliveryError(
@@ -66,7 +68,10 @@ export const deliver = async (spans, settings, post) => {
       )
     }
     if (status === 429 || status >= 500) {
-      throw new DeliveryError(`${settings.endpoint} answered ${status}. Turns wait in the session file.`, false)
+      throw new DeliveryError(
+        `${settings.endpoint} answered ${status}. Turns wait in the session file.`,
+        false,
+      )
     }
     if (status < 200 || status >= 300) {
       throw new DeliveryError(`${settings.endpoint} answered ${status}: ${text.slice(0, 200)}`, true)

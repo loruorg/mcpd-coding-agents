@@ -1,0 +1,51 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    name: Lint and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run types
+      - name: Validate the plugins with Claude Code
+        run: |
+          npm install --global @anthropic-ai/claude-code
+          claude plugin validate --strict .
+          claude plugin validate --strict plugins/mcpd
+          claude plugin validate --strict plugins/mcpd-mcp
+  test:
+    name: Tests on Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: [20, 24]
+    services:
+      mcpd:
+        image: ghcr.io/loruorg/mcpd
+        ports:
+          - 4317
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+        env:
+          MCPD_TEST_ENDPOINT: http://127.0.0.1:${{ job.services.mcpd.ports['4317'] }}
+          MCPD_REQUIRE_LIVE: '1'

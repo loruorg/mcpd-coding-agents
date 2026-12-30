@@ -2,18 +2,18 @@ import { readAgents } from './agents.js'
 import { idOf } from './ids.js'
 import { asCount, asObject, asObjects, asString, compact, parseObject } from './json.js'
 import { clip, tidy } from './payload.js'
-import { latest } from './times.js'
+import { earliest, latest } from './times.js'
 
 /**
  * Reads a Claude Code transcript: one JSON object per line, in the order things
  * happened. A turn starts at a prompt and has one trace of its own.
  *
- * @typedef {import('./types').JsonObject} JsonObject
- * @typedef {import('./types').Json} Json
- * @typedef {import('./types').Row} Row
- * @typedef {import('./types').Span} Span
- * @typedef {import('./types').Agents} Agents
- * @typedef {import('./types').Context} Context
+ * @typedef {import('./types.js').JsonObject} JsonObject
+ * @typedef {import('./types.js').Json} Json
+ * @typedef {import('./types.js').Row} Row
+ * @typedef {import('./types.js').Span} Span
+ * @typedef {import('./types.js').Agents} Agents
+ * @typedef {import('./types.js').Context} Context
  * @typedef {{ rows: JsonObject[], start: number, promptId: string | undefined }} Turn
  * @typedef {{ traceId: string, parentId: string | undefined, name: string, key: string, isDone: boolean }} Place
  */
@@ -94,7 +94,7 @@ const titleOf = (text) => {
   return `${command} ${args}`.trim()
 }
 
-/** @param {JsonObject} row @returns {import('./types').TokenUsage | undefined} */
+/** @param {JsonObject} row @returns {import('./types.js').TokenUsage | undefined} */
 const usageOf = (row) => {
   const usage = asObject(messageOf(row)['usage'])
   if (usage === undefined) return undefined
@@ -122,6 +122,23 @@ const usageOf = (row) => {
   })
 }
 
+/** @param {JsonObject} block one block of a user message @returns {Json[]} */
+const partOf = (block) => {
+  if (block['type'] === 'tool_result') {
+    return [
+      {
+        role: 'tool',
+        tool_call_id: block['tool_use_id'],
+        content: tidy(block['content'], PREVIEW) ?? '',
+      },
+    ]
+  }
+  const text = asString(block['text'])
+  return text === undefined
+    ? [{ role: 'user', content: [tidy(block) ?? ''] }]
+    : [{ role: 'user', content: clip(text) }]
+}
+
 /** What the model was sent since its last answer. @param {JsonObject} row @returns {Json[]} */
 const inputOf = (row) => {
   if (row['type'] === 'attachment') {
@@ -130,35 +147,24 @@ const inputOf = (row) => {
     return [{ role: 'user', content: tidy(attachment['prompt']) ?? '' }]
   }
   if (row['type'] !== 'user' || isInterrupt(row)) return []
-  return blocksOf(row).flatMap((block) => {
-    if (block['type'] === 'tool_result') {
-      return [
-        {
-          role: 'tool',
-          tool_call_id: block['tool_use_id'],
-          content: tidy(block['content'], PREVIEW) ?? '',
-        },
-      ]
-    }
-    const text = asString(block['text'])
-    return text === undefined
-      ? [{ role: 'user', content: [tidy(block) ?? ''] }]
-      : [{ role: 'user', content: clip(text) }]
-  })
+  return blocksOf(row).flatMap(partOf)
+}
+
+/** @param {JsonObject} block one block of an answer @returns {Json[]} */
+const answerPartOf = (block) => {
+  if (block['type'] === 'tool_use') {
+    return [{ type: 'tool_use', id: block['id'], name: block['name'], input: tidy(block['input'], PREVIEW) }]
+  }
+  const thought = asString(block['thinking'])
+  if (thought !== undefined) return [{ type: 'thinking', thinking: clip(thought) }]
+  const text = asString(block['text'])
+  return text === undefined ? [] : [{ type: 'text', text: clip(text) }]
 }
 
 /** @param {JsonObject[]} rows the rows of one model answer @returns {Json} */
 const answerOf = (rows) => ({
   role: 'assistant',
-  content: rows.flatMap(blocksOf).flatMap((block) => {
-    if (block['type'] === 'tool_use') {
-      return [{ type: 'tool_use', id: block['id'], name: block['name'], input: tidy(block['input'], PREVIEW) }]
-    }
-    const thought = asString(block['thinking'])
-    if (thought !== undefined) return [{ type: 'thinking', thinking: clip(thought) }]
-    const text = asString(block['text'])
-    return text === undefined ? [] : [{ type: 'text', text: clip(text) }]
-  }),
+  content: rows.flatMap(blocksOf).flatMap(answerPartOf),
 })
 
 /** @param {JsonObject} row */
@@ -168,7 +174,9 @@ const timeOf = (row) => asString(row['timestamp'])
 const resultText = (result) => {
   const content = result?.['content']
   if (typeof content === 'string') return content
-  return asObjects(content).flatMap((block) => asString(block['text']) ?? []).join('\n')
+  return asObjects(content)
+    .flatMap((block) => asString(block['text']) ?? [])
+    .join('\n')
 }
 
 /**
@@ -192,7 +200,9 @@ const readTurn = async (turn, place, sessionId, context, onTool) => {
   // Claude Code can put a note of its own before the prompt.
   const prompt = rows.find((row) => isPrompt(row) && row['turnCompanion'] !== true) ?? first
 
-  const answers = rows.filter((row) => row['type'] === 'assistant' && messageOf(row)['model'] !== '<synthetic>')
+  const answers = rows.filter(
+    (row) => row['type'] === 'assistant' && messageOf(row)['model'] !== '<synthetic>',
+  )
   const failure = rows.findLast((row) => row['isApiErrorMessage'] === true)
   const isInterrupted = rows.some(isInterrupt)
   // A slash command such as /model has a row and no turn of the model.
@@ -213,7 +223,9 @@ const readTurn = async (turn, place, sessionId, context, onTool) => {
     rows.flatMap((row) => (row['type'] === 'api-request' ? [[asString(row['id']), timeOf(row)]] : [])),
   )
   const calls = new Map(
-    rows.flatMap((row) => (row['type'] === 'call-started' ? [[asString(row['toolUseId']), timeOf(row)]] : [])),
+    rows.flatMap((row) =>
+      row['type'] === 'call-started' ? [[asString(row['toolUseId']), timeOf(row)]] : [],
+    ),
   )
   /** @type {Map<string, { block: JsonObject, row: JsonObject }>} */
   const results = new Map()
@@ -260,7 +272,7 @@ const readTurn = async (turn, place, sessionId, context, onTool) => {
       name: `chat ${model}`,
       kind: 'model_generation',
       status: stop === undefined && isInterrupted ? 'cancelled' : 'ok',
-      start_time: start < end ? start : end,
+      start_time: earliest(start, end),
       end_time: end,
       is_root: false,
       model,
@@ -345,7 +357,9 @@ const readTurn = async (turn, place, sessionId, context, onTool) => {
   }
 
   const isCut = isInterrupted || (context.isFinal && !place.isDone && !isEnded(rows))
-  const reply = [...messages.values()].map((parts) => parts.map(textOf).filter(Boolean).join('\n')).findLast(Boolean)
+  const reply = [...messages.values()]
+    .map((parts) => parts.map(textOf).filter(Boolean).join('\n'))
+    .findLast(Boolean)
   const interrupt = rows.findLast(isInterrupt)
   const folder = asString(first['cwd'])
   spans.unshift({
@@ -382,7 +396,8 @@ const readTurn = async (turn, place, sessionId, context, onTool) => {
           ? undefined
           : {
               message: settings.content ? clip(textOf(failure), 500) : 'The model request failed.',
-              kind: failure['error'] === 'unknown' ? 'api_error' : (asString(failure['error']) ?? 'api_error'),
+              kind:
+                failure['error'] === 'unknown' ? 'api_error' : (asString(failure['error']) ?? 'api_error'),
             },
     }),
   })
@@ -412,7 +427,7 @@ const findAgents = async (context) => {
   return found
 }
 
-/** @type {import('./types').Reader} */
+/** @type {import('./types.js').Reader} */
 export const readClaude = async (sessionId, rows, known, context) => {
   const turns = splitTurns(rows)
   const end = rows.at(-1)?.end ?? 0

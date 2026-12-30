@@ -1,0 +1,40 @@
+{
+  "name": "mcpd-mcp",
+  "displayName": "mcpd MCP server",
+  "version": "0.1.0",
+  "description": "Connects Claude Code to the MCP server of your mcpd, so that Claude can find a recorded run, open its steps and compare cost, latency and failures. Read only.",
+  "author": {
+    "name": "mcpd",
+    "email": "hi@mcpd.sh",
+    "url": "https://mcpd.sh"
+  },
+  "homepage": "https://mcpd.sh/integrations/claude-code",
+  "repository": "https://github.com/loruorg/mcpd-coding-agents",
+  "license": "Apache-2.0",
+  "privacyPolicyUrl": "https://mcpd.sh/privacy",
+  "keywords": [
+    "observability",
+    "tracing",
+    "mcp",
+    "self-hosted",
+    "mcpd"
+  ],
+  "engines": {
+    "claude-code": ">=2.1.326"
+  },
+  "userConfig": {
+    "url": {
+      "type": "string",
+      "title": "MCP address",
+      "description": "The address of your mcpd with /mcp at the end. The hosted version is https://api.mcpd.sh/mcp.",
+      "default": "http://localhost:4317/mcp"
+    },
+    "read_key": {
+      "type": "string",
+      "title": "Read key",
+      "description": "A key with the read scope. A local mcpd without keys needs none.",
+      "sensitive": true,
+      "default": ""
+    }
+  }
+}

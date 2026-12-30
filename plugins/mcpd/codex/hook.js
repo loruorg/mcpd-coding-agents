@@ -16,6 +16,8 @@ const run = async () => {
   const name = asString(event?.['hook_event_name'])
   const root = process.env['PLUGIN_ROOT']
   const data = process.env['PLUGIN_DATA']
+  // Codex runs no Stop hook for a turn that ends because a request failed.
+  if (name === 'PostModelRequest' && event?.['status'] !== 'failed') return
   // A session that is not kept has no file to read.
   if (sessionId === undefined || path === undefined || name === undefined || !root || !data) return
 

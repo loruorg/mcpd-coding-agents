@@ -1,5 +1,5 @@
-/** @typedef {import('./types').Json} Json */
-/** @typedef {import('./types').JsonObject} JsonObject */
+/** @typedef {import('./types.js').Json} Json */
+/** @typedef {import('./types.js').JsonObject} JsonObject */
 
 /** @param {Json | undefined} value @returns {JsonObject | undefined} */
 export const asObject = (value) =>
@@ -16,7 +16,10 @@ export const asCount = (value) =>
 export const asArray = (value) => (Array.isArray(value) ? value : [])
 
 /** @param {Json | undefined} value @returns {JsonObject[]} */
-export const asObjects = (value) => asArray(value).flatMap((item) => asObject(item) ?? [])
+export const asObjects = (value) =>
+  asArray(value)
+    .map(asObject)
+    .filter((item) => item !== undefined)
 
 /** @param {string} text @returns {JsonObject | undefined} */
 export const parseObject = (text) => {
@@ -32,9 +35,11 @@ export const parseObject = (text) => {
  *
  * @template {object} T
  * @param {T} value
- * @returns {T | undefined}
+ * @returns {import('./types.js').Compact<T> | undefined}
  */
 export const compact = (value) => {
   const entries = Object.entries(value).filter(([, item]) => item !== undefined)
-  return entries.length === 0 ? undefined : /** @type {T} */ (Object.fromEntries(entries))
+  return entries.length === 0
+    ? undefined
+    : /** @type {import('./types.js').Compact<T>} */ (Object.fromEntries(entries))
 }

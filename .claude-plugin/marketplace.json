@@ -12,6 +12,11 @@
       "name": "mcpd",
       "source": "./plugins/mcpd",
       "category": "monitoring"
+    },
+    {
+      "name": "mcpd-mcp",
+      "source": "./plugins/mcpd-mcp",
+      "category": "monitoring"
     }
   ]
 }

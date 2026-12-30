@@ -9,9 +9,9 @@ import { settingsFrom } from '../recorder/settings.js'
  * Every hook here hands its event on at once. The reading and the sending run
  * on a timer, after the event, so no turn waits for them.
  *
- * @typedef {import('claude-code').Engine} Engine
- * @typedef {import('../recorder/types').Host} Host
- * @typedef {import('../recorder/types').SessionState} SessionState
+ * @typedef {import('claude-code').EngineInterface} Engine
+ * @typedef {import('../recorder/types.js').Host} Host
+ * @typedef {import('../recorder/types.js').SessionState} SessionState
  */
 
 /** Claude Code writes the last rows of a turn a moment after the turn ends. */

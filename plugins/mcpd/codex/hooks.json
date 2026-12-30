@@ -72,6 +72,19 @@
           }
         ]
       }
+    ],
+    "PostModelRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\"",
+            "commandWindows": "node \"%PLUGIN_ROOT%\\codex\\hook.js\"",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
     ]
   }
 }

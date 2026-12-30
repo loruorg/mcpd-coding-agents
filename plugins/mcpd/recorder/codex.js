@@ -2,19 +2,19 @@ import { readAgents } from './agents.js'
 import { idOf } from './ids.js'
 import { asCount, asObject, asObjects, asString, compact, parseObject } from './json.js'
 import { clip, tidy } from './payload.js'
-import { latest } from './times.js'
+import { earliest, latest } from './times.js'
 
 /**
  * Reads a Codex rollout: one JSON object per line, in the order things
  * happened. `task_started` and `task_complete` mark a turn, and a usage record
  * follows each answer of the model.
  *
- * @typedef {import('./types').JsonObject} JsonObject
- * @typedef {import('./types').Json} Json
- * @typedef {import('./types').Row} Row
- * @typedef {import('./types').Span} Span
- * @typedef {import('./types').Agents} Agents
- * @typedef {import('./types').Context} Context
+ * @typedef {import('./types.js').JsonObject} JsonObject
+ * @typedef {import('./types.js').Json} Json
+ * @typedef {import('./types.js').Row} Row
+ * @typedef {import('./types.js').Span} Span
+ * @typedef {import('./types.js').Agents} Agents
+ * @typedef {import('./types.js').Context} Context
  * @typedef {{ id: string, rootId: string, rows: JsonObject[], start: number, isEnded: boolean }} Turn
  * @typedef {{ version: string | undefined, provider: string }} Origin
  * @typedef {{ items: JsonObject[], input: Json[], start: string, end: string, usage: JsonObject | undefined,
@@ -63,7 +63,9 @@ const isFromUser = (item) => {
 /** What the model wrote, as opposed to what it was sent. @param {JsonObject} item */
 const isFromModel = (item) => {
   const type = asString(item['type']) ?? ''
-  return type === 'reasoning' || type.endsWith('_call') || (type === 'message' && item['role'] === 'assistant')
+  return (
+    type === 'reasoning' || type.endsWith('_call') || (type === 'message' && item['role'] === 'assistant')
+  )
 }
 
 /** @param {JsonObject} item */
@@ -84,12 +86,13 @@ const splitTurns = (rows) => {
     const turn = turns.at(-1)
     if (turn === undefined || turn.isEnded) continue
     turn.rows.push(value)
-    turn.isEnded = eventOf(value, 'task_complete') !== undefined || eventOf(value, 'turn_aborted') !== undefined
+    turn.isEnded =
+      eventOf(value, 'task_complete') !== undefined || eventOf(value, 'turn_aborted') !== undefined
   }
   return turns
 }
 
-/** @param {JsonObject | undefined} usage @returns {import('./types').TokenUsage | undefined} */
+/** @param {JsonObject | undefined} usage @returns {import('./types.js').TokenUsage | undefined} */
 const usageOf = (usage) => {
   if (usage === undefined) return undefined
   const input = asCount(usage['input_tokens'])
@@ -122,7 +125,15 @@ const modelCallsOf = (rows, started) => {
     const time = timeOf(row) ?? since
     if (row['type'] === 'response_item' && isFromModel(payload)) {
       if (open === undefined) {
-        open = { items: [], input, start: since, end: time, usage: undefined, id: undefined, model: undefined }
+        open = {
+          items: [],
+          input,
+          start: since,
+          end: time,
+          usage: undefined,
+          id: undefined,
+          model: undefined,
+        }
         calls.push(open)
         input = []
       }
@@ -164,30 +175,32 @@ const modelCallsOf = (rows, started) => {
   return calls
 }
 
-/** @param {JsonObject[]} items @returns {Json} */
-const answerOf = (items) => ({
-  role: 'assistant',
-  content: items.flatMap((item) => {
-    if (item['type'] === 'reasoning') {
-      const thought = textOf(item['summary'])
-      return thought === '' ? [] : [{ type: 'thinking', thinking: clip(thought) }]
-    }
-    if (item['type'] === 'message') return [{ type: 'text', text: clip(textOf(item['content'])) }]
-    return [{ type: 'tool_use', id: item['call_id'], name: item['name'], input: tidy(argumentsOf(item), PREVIEW) }]
-  }),
-})
-
 /** @param {JsonObject} item @returns {Json | undefined} */
-function argumentsOf(item) {
+const argumentsOf = (item) => {
   const text = asString(item['arguments'])
   return text === undefined ? item['input'] : (parseObject(text) ?? text)
 }
+
+/** @param {JsonObject} item one part of an answer @returns {Json[]} */
+const answerPartOf = (item) => {
+  if (item['type'] === 'reasoning') {
+    const thought = textOf(item['summary'])
+    return thought === '' ? [] : [{ type: 'thinking', thinking: clip(thought) }]
+  }
+  if (item['type'] === 'message') return [{ type: 'text', text: clip(textOf(item['content'])) }]
+  return [
+    { type: 'tool_use', id: item['call_id'], name: item['name'], input: tidy(argumentsOf(item), PREVIEW) },
+  ]
+}
+
+/** @param {JsonObject[]} items @returns {Json} */
+const answerOf = (items) => ({ role: 'assistant', content: items.flatMap(answerPartOf) })
 
 /**
  * A step that Codex reports when it is done: a command, a patch, an MCP call.
  *
  * @param {JsonObject} item
- * @returns {{ name: string, kind: import('./types').SpanKind, server?: string, input?: Json, output?: Json,
+ * @returns {{ name: string, kind: import('./types.js').SpanKind, server?: string, input?: Json, output?: Json,
  *   error?: { kind: string, message: string } } | undefined}
  */
 const stepOf = (item) => {
@@ -203,7 +216,12 @@ const stepOf = (item) => {
         input: { command: Array.isArray(command) ? command.join(' ') : (command ?? null) },
         output,
         ...(hasFailed || (typeof exit === 'number' && exit !== 0)
-          ? { error: { kind: typeof exit === 'number' ? `exit_code_${exit}` : 'tool_error', message: clip(output, 500) } }
+          ? {
+              error: {
+                kind: typeof exit === 'number' ? `exit_code_${exit}` : 'tool_error',
+                message: clip(output, 500),
+              },
+            }
           : {}),
       }
     }
@@ -213,7 +231,9 @@ const stepOf = (item) => {
         kind: 'tool_call',
         input: item['changes'] ?? null,
         output: item['stdout'] ?? null,
-        ...(hasFailed ? { error: { kind: 'tool_error', message: clip(asString(item['stderr']) ?? '', 500) } } : {}),
+        ...(hasFailed
+          ? { error: { kind: 'tool_error', message: clip(asString(item['stderr']) ?? '', 500) } }
+          : {}),
       }
     case 'McpToolCall': {
       const result = asObject(item['result'])
@@ -224,7 +244,9 @@ const stepOf = (item) => {
         ...compact({ server: asString(item['server']) }),
         input: item['arguments'] ?? null,
         output: item['result'] ?? item['error'] ?? null,
-        ...(isError ? { error: { kind: 'tool_error', message: clip(textOf(result?.['content']), 500) } } : {}),
+        ...(isError
+          ? { error: { kind: 'tool_error', message: clip(textOf(result?.['content']), 500) } }
+          : {}),
       }
     }
     case 'Extension':
@@ -268,7 +290,9 @@ const readTurn = async (turn, place, origin, sessionId, context, onAgent) => {
   }
   const rootId = await idOf(16, traceId, 'agent', turn.id)
   const setup = rows.flatMap((row) => (row['type'] === 'turn_context' ? [payloadOf(row)] : [])).at(-1)
-  const thread = asObject(rows.map((row) => eventOf(row, 'thread_settings_applied')).findLast(Boolean)?.['thread_settings'])
+  const thread = asObject(
+    rows.map((row) => eventOf(row, 'thread_settings_applied')).findLast(Boolean)?.['thread_settings'],
+  )
   const provider = asString(thread?.['model_provider_id']) ?? origin.provider
   /** @type {Span[]} */
   const spans = []
@@ -281,7 +305,8 @@ const readTurn = async (turn, place, origin, sessionId, context, onAgent) => {
     const payload = payloadOf(row)
     const callId = asString(payload['call_id'])
     const time = timeOf(row) ?? started
-    if (callId !== undefined && asString(payload['type'])?.endsWith('_output') === true) outputs.set(callId, row)
+    if (callId !== undefined && asString(payload['type'])?.endsWith('_output') === true)
+      outputs.set(callId, row)
     const done = eventOf(row, 'item_completed')
     const item = asObject(done?.['item'])
     if (done === undefined || item === undefined) continue
@@ -302,7 +327,7 @@ const readTurn = async (turn, place, origin, sessionId, context, onAgent) => {
       name: `chat ${model}`,
       kind: 'model_generation',
       status: 'ok',
-      start_time: call.start < call.end ? call.start : call.end,
+      start_time: earliest(call.start, call.end),
       end_time: call.end,
       is_root: false,
       model,
@@ -322,7 +347,8 @@ const readTurn = async (turn, place, origin, sessionId, context, onAgent) => {
     const payload = payloadOf(row)
     const id = asString(payload['call_id'])
     const begin = timeOf(row)
-    if (row['type'] !== 'response_item' || !isToolCall(payload) || id === undefined || begin === undefined) continue
+    if (row['type'] !== 'response_item' || !isToolCall(payload) || id === undefined || begin === undefined)
+      continue
     const spanId = await idOf(16, traceId, 'tool', turn.id, id)
     tools.push({ id, spanId, start: begin })
     const output = outputs.get(id)
@@ -343,7 +369,8 @@ const readTurn = async (turn, place, origin, sessionId, context, onAgent) => {
         attributes: { tool_call_id: id },
         input: settings.content ? tidy(argumentsOf(payload)) : undefined,
         output: settings.content && output !== undefined ? tidy(payloadOf(output)['output']) : undefined,
-        error: error === undefined || settings.content ? error : { ...error, message: 'The tool call failed.' },
+        error:
+          error === undefined || settings.content ? error : { ...error, message: 'The tool call failed.' },
       }),
     })
   }
@@ -353,8 +380,9 @@ const readTurn = async (turn, place, origin, sessionId, context, onAgent) => {
     const own = tools.find((tool) => tool.id === id)
     const threadId = asString(item['agent_thread_id'])
     if (item['type'] === 'SubAgentActivity' && item['kind'] === 'started' && threadId !== undefined) {
-      const name = asString(item['agent_path'])?.split('/').at(-1) ?? 'agent'
-      onAgent(threadId, name, own?.spanId ?? rootId)
+      // The model names a sub-agent after its task.
+      const name = settings.content ? asString(item['agent_path'])?.split('/').at(-1) : undefined
+      onAgent(threadId, name ?? 'agent', own?.spanId ?? rootId)
     }
     if (item['type'] === 'ContextCompaction') {
       spans.push({
@@ -398,8 +426,8 @@ const readTurn = async (turn, place, origin, sessionId, context, onAgent) => {
     })
   }
 
-  const failure = rows.map((row) => eventOf(row, 'error')).findLast(Boolean)
   const done = rows.map((row) => eventOf(row, 'task_complete')).findLast(Boolean)
+  const failure = asObject(done?.['error'])
   const isCut = rows.some((row) => eventOf(row, 'turn_aborted') !== undefined) || !turn.isEnded
   const asked = rows.flatMap((row) => {
     const payload = payloadOf(row)
@@ -437,8 +465,9 @@ const readTurn = async (turn, place, origin, sessionId, context, onAgent) => {
         failure === undefined
           ? undefined
           : {
-              kind: asString(failure['codex_error_info']) ?? 'api_error',
-              message: settings.content && problem !== undefined ? clip(problem, 500) : 'The model request failed.',
+              kind: 'api_error',
+              message:
+                settings.content && problem !== undefined ? clip(problem, 500) : 'The model request failed.',
             },
     }),
   })
@@ -448,7 +477,10 @@ const readTurn = async (turn, place, origin, sessionId, context, onAgent) => {
 /** @param {JsonObject | undefined} meta the first row of a rollout @returns {Origin} */
 const originOf = (meta) => {
   const payload = meta === undefined ? {} : payloadOf(meta)
-  return { version: asString(payload['cli_version']), provider: asString(payload['model_provider']) ?? 'openai' }
+  return {
+    version: asString(payload['cli_version']),
+    provider: asString(payload['model_provider']) ?? 'openai',
+  }
 }
 
 /**
@@ -480,7 +512,7 @@ const findRollout = async (context, threadId) => {
   return undefined
 }
 
-/** @type {import('./types').Reader} */
+/** @type {import('./types.js').Reader} */
 export const readCodex = async (sessionId, rows, known, context) => {
   const origin = originOf(parseObject((await context.readHead(context.path)).split('\n', 1)[0] ?? ''))
   const turns = splitTurns(rows)
@@ -527,7 +559,8 @@ export const readCodex = async (sessionId, rows, known, context) => {
     for (const run of finished.slice(agent.runs)) {
       const traceId = await traceOf(run.rootId)
       // Woken by a later turn, it belongs to that turn.
-      const parentId = traceId === agent.traceId ? agent.parentSpanId : await idOf(16, traceId, 'agent', run.rootId)
+      const parentId =
+        traceId === agent.traceId ? agent.parentSpanId : await idOf(16, traceId, 'agent', run.rootId)
       const place = { traceId, parentId, name: agent.name }
       found.push(
         ...(await readTurn(run, place, originOf(meta), sessionId, context, (threadId, name, spanId) => {

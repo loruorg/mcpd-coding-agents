@@ -2,13 +2,15 @@
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json | undefined }
 export type JsonObject = { [key: string]: Json | undefined }
 
+/** T, with each field that can be undefined turned into one that can be missing. */
+export type Compact<T> = {
+  [K in keyof T as undefined extends T[K] ? never : K]: T[K]
+} & {
+  [K in keyof T as undefined extends T[K] ? K : never]?: Exclude<T[K], undefined>
+}
+
 export type SpanKind =
-  | 'agent_run'
-  | 'model_generation'
-  | 'tool_call'
-  | 'mcp_tool_call'
-  | 'provider_tool_call'
-  | 'generic'
+  'agent_run' | 'model_generation' | 'tool_call' | 'mcp_tool_call' | 'provider_tool_call' | 'generic'
 export type SpanStatus = 'ok' | 'error' | 'cancelled'
 
 export interface TokenUsage {
@@ -134,9 +136,4 @@ export interface Host {
   now: () => number
 }
 
-export type Reader = (
-  sessionId: string,
-  rows: Row[],
-  agents: Agents,
-  context: Context,
-) => Promise<Reading>
+export type Reader = (sessionId: string, rows: Row[], agents: Agents, context: Context) => Promise<Reading>

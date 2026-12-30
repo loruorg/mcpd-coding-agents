@@ -1,0 +1,26 @@
+{
+  "name": "mcpd-coding-agents",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Plugins that record coding agent sessions in mcpd.",
+  "license": "Apache-2.0",
+  "author": "mcpd <hi@mcpd.sh> (https://mcpd.sh)",
+  "homepage": "https://mcpd.sh/integrations/claude-code",
+  "repository": "github:loruorg/mcpd-coding-agents",
+  "bugs": "https://github.com/loruorg/mcpd-coding-agents/issues",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "lint": "biome check",
+    "format": "biome check --write",
+    "types": "tsc",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.0.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

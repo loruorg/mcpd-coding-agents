@@ -39,7 +39,8 @@ const readSettings = async () => {
 const record = async (data, event, sessionId, path, source) => {
   const recorder = createRecorder(createNodeHost(data), readCodex, await readSettings())
   await recorder.follow(sessionId, path, source === 'startup')
-  if (event === 'UserPromptSubmit') return false
+  // A turn that failed or was cut off without a hook of its own is read here.
+  if (event === 'UserPromptSubmit') return (await recorder.record(sessionId, false)) > 0
   if (event === 'SessionStart') return (await recorder.catchUp(sessionId)) > 0
   if (event === 'SessionEnd') {
     await sleep(WAITS[0])

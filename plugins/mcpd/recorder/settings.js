@@ -10,7 +10,7 @@ const text = (value) => (typeof value === 'string' && value.trim() !== '' ? valu
  *
  * @param {{ endpoint?: unknown, apiKey?: unknown, project?: unknown, content?: unknown,
  *   env: Record<string, string | undefined> }} from
- * @returns {import('./types').Settings}
+ * @returns {import('./types.js').Settings}
  */
 export const settingsFrom = ({ endpoint, apiKey, project, content, env }) => ({
   endpoint: text(endpoint) ?? text(env['MCPD_ENDPOINT']) ?? DEFAULT_ENDPOINT,

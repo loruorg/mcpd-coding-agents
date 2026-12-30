@@ -1,4 +1,4 @@
-import { deliver, DeliveryError } from './client.js'
+import { DeliveryError, deliver } from './client.js'
 import { parseObject } from './json.js'
 
 /**
@@ -7,9 +7,9 @@ import { parseObject } from './json.js'
  * The session file is the queue. Nothing waits in memory: a turn that mcpd did
  * not take is read again at the next turn or in the next session.
  *
- * @typedef {import('./types').Host} Host
- * @typedef {import('./types').Row} Row
- * @typedef {import('./types').SessionState} SessionState
+ * @typedef {import('./types.js').Host} Host
+ * @typedef {import('./types.js').Row} Row
+ * @typedef {import('./types.js').SessionState} SessionState
  */
 
 const CHUNK = 4 * 1024 * 1024
@@ -63,8 +63,8 @@ export const rowsOf = (bytes, offset) => {
 
 /**
  * @param {Host} host
- * @param {import('./types').Reader} reader
- * @param {import('./types').Settings} settings
+ * @param {import('./types.js').Reader} reader
+ * @param {import('./types.js').Settings} settings
  */
 export const createRecorder = (host, reader, settings) => {
   /** @param {string} path */
@@ -79,7 +79,7 @@ export const createRecorder = (host, reader, settings) => {
   const readHead = async (path) =>
     new TextDecoder().decode(await readBytes(host, path, 0, Math.min(HEAD, (await host.size(path)) ?? 0)))
 
-  /** @param {string} path @param {boolean} isFinal @returns {import('./types').Context} */
+  /** @param {string} path @param {boolean} isFinal @returns {import('./types.js').Context} */
   const contextOf = (path, isFinal) => ({
     settings,
     path,

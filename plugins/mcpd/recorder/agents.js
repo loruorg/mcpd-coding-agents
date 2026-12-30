@@ -1,11 +1,11 @@
 import { parseObject } from './json.js'
 
 /**
- * @typedef {import('./types').Agents} Agents
- * @typedef {import('./types').AgentState} AgentState
- * @typedef {import('./types').Context} Context
- * @typedef {import('./types').Row} Row
- * @typedef {import('./types').Span} Span
+ * @typedef {import('./types.js').Agents} Agents
+ * @typedef {import('./types.js').AgentState} AgentState
+ * @typedef {import('./types.js').Context} Context
+ * @typedef {import('./types.js').Row} Row
+ * @typedef {import('./types.js').Span} Span
  */
 
 /** @param {string} text @returns {Row[]} */

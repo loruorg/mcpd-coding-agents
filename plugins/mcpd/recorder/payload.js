@@ -1,6 +1,6 @@
 import { asObject, asString } from './json.js'
 
-/** @typedef {import('./types').Json} Json */
+/** @typedef {import('./types.js').Json} Json */
 
 /** One payload keeps its beginning and its end. A tool can print megabytes. */
 const MAX_TEXT = 60_000
@@ -35,7 +35,5 @@ export const tidy = (value, limit = MAX_TEXT, depth = 0) => {
     const type = asString(value['type']) ?? 'file'
     return { type: 'text', text: `[${type} ${asString(source['media_type']) ?? ''} left out]` }
   }
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, tidy(item, limit, depth + 1)]),
-  )
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, tidy(item, limit, depth + 1)]))
 }

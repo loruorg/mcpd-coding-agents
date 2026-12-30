@@ -11,7 +11,15 @@
   "homepage": "https://mcpd.sh/integrations/claude-code",
   "repository": "https://github.com/loruorg/mcpd-coding-agents",
   "license": "Apache-2.0",
-  "keywords": ["observability", "tracing", "tokens", "sub-agents", "self-hosted", "mcpd"],
+  "privacyPolicyUrl": "https://mcpd.sh/privacy",
+  "keywords": [
+    "observability",
+    "tracing",
+    "tokens",
+    "sub-agents",
+    "self-hosted",
+    "mcpd"
+  ],
   "engines": {
     "claude-code": ">=2.1.326"
   },
