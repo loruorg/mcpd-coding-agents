@@ -151,6 +151,9 @@ const claude = async () => {
     await runWith('late fee', 8)
     await say('Please answer slowly.')
     await sleep(4_000)
+    // The first one closes the pane with the changed files.
+    await tmux('send-keys', '-t', 'main', 'Escape')
+    await sleep(2_000)
     await tmux('send-keys', '-t', 'main', 'Escape')
     await runWith('slowly', 1)
   } catch (error) {

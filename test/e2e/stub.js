@@ -167,7 +167,7 @@ const answerOpenAI = async (request, response) => {
   const later = input.slice(last + 1)
   const isCall = (/** @type {{ type?: string } | undefined} */ item) => item?.type?.endsWith('_call') === true
   const done = later.filter((item, index) => isCall(item) && !isCall(later[index - 1])).length
-  const step = stepFor(wordsOf(input[last]?.content) || JSON.stringify(input[last] ?? ''), done, true)
+  const step = stepFor(JSON.stringify(input[last] ?? ''), done, true)
   count += 1
   /** @type {Record<string, unknown>[]} */
   const output = []
