@@ -154,6 +154,18 @@ test('splits a long turn into requests of a size that mcpd takes', async () => {
   assert.equal(spans.length, 81)
 })
 
+test('sends a step without its texts when it is too large for a request', async () => {
+  const blocks = Array.from({ length: 70 }, () => ({ type: 'text', text: 'x'.repeat(50_000) }))
+  const huge = answers(1).replace(/"content":\[.*?\]/, () => `"content":${JSON.stringify(blocks)}`)
+  const { recorder, spans } = setUp({ [PATH]: asks(1) + huge })
+  await recorder.follow('s1', PATH, true)
+  await recorder.record('s1', false)
+  const call = spans.find((span) => span.kind === 'model_generation')
+  assert.equal(call?.output, undefined)
+  assert.match(String(call?.metadata?.['left_out']), /^input and output, \d+ characters$/)
+  assert.ok(call?.usage !== undefined)
+})
+
 test('takes the settings of the plugin before those of the environment', () => {
   const env = { MCPD_ENDPOINT: 'http://env', MCPD_API_KEY: 'env-key', MCPD_PROJECT: 'env-project' }
   assert.deepEqual(settingsFrom({ env: {} }), {

@@ -20,12 +20,26 @@ export class DeliveryError extends Error {
 /** @param {string} endpoint */
 const ingestUrl = (endpoint) => `${endpoint.replace(/\/+$/, '')}/v1/ingest`
 
+/**
+ * A step that is too large for one request would be refused each time and hold
+ * up every turn after it. It goes out without its texts.
+ *
+ * @param {Span} span
+ * @returns {Span}
+ */
+const fitted = (span) => {
+  const chars = JSON.stringify(span).length
+  if (chars <= MAX_CHARS) return span
+  const { input: _input, output: _output, ...rest } = span
+  return { ...rest, metadata: { ...rest.metadata, left_out: `input and output, ${chars} characters` } }
+}
+
 /** @param {Span[]} spans @returns {Generator<Span[]>} */
 function* batchesOf(spans) {
   /** @type {Span[]} */
   let batch = []
   let chars = 0
-  for (const span of spans) {
+  for (const span of spans.map(fitted)) {
     const length = JSON.stringify(span).length
     if (batch.length > 0 && (batch.length >= MAX_SPANS || chars + length > MAX_CHARS)) {
       yield batch

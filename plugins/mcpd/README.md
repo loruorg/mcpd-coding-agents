@@ -18,6 +18,6 @@ In Codex, `codex/hook.sh` runs at the same moments and when a model request fail
 
 Both send what they read to one address: the mcpd that you set, at `/v1/ingest`, with your ingest key. Nothing goes to anybody else, and there is no telemetry.
 
-The data holds your prompts, the answers, and the input and output of each tool, with file contents and command output. Turn off "Record prompts and answers" to send only times, models, tokens, tool names, error kinds and ids.
+The data holds your prompts, the answers, and the input and output of each tool, with file contents and command output. Turn off "Record prompts and answers" to send only times, models, tokens, the names of tools and sub-agent types, error kinds and ids.
 
 [Privacy policy](https://mcpd.sh/privacy)

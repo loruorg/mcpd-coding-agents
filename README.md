@@ -82,7 +82,7 @@ Some things to know when you read a run:
 - The input of a model call is what was added since the last one. The whole context would be stored again at each call. The token counts are those of the whole context.
 - The system prompt, `CLAUDE.md`, `AGENTS.md` and tool definitions are not recorded.
 - mcpd counts a run as failed when one of its tool calls failed, also when the agent went on and solved it.
-- One payload keeps 60,000 characters, its beginning and its end. Images are left out.
+- One text keeps 60,000 characters, its beginning and its end. Images are left out.
 - Only turns that begin after the installation are recorded.
 
 ## It stays out of the way
@@ -97,7 +97,7 @@ The plugin sends data to the mcpd address you set and to nobody else. It has no 
 
 By default it sends your prompts, the answers, and the input and output of every tool. That includes file contents and command output. mcpd redacts secrets and personal data that it recognises before it stores a run. [The documentation](https://mcpd.sh/docs/privacy) lists the rules.
 
-With "Record prompts and answers" off (`"content": false` for Codex), prompts, answers, tool inputs, tool results, error texts, folder and branch names stay on your machine. mcpd then gets times, models, tokens, tool names, MCP server names, the kind of each error, and the ids of the session, the requests and the tool calls.
+With "Record prompts and answers" off (`"content": false` for Codex), prompts, answers, tool inputs, tool results, error texts, folder and branch names stay on your machine. mcpd then gets times, models, tokens, the names of tools, MCP servers and Claude Code's sub-agent types, the kind of each error, and the ids of the session, the requests and the tool calls.
 
 ## Read the runs from Claude Code
 
