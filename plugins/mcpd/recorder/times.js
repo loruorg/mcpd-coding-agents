@@ -4,7 +4,11 @@
  * @param {...(string | undefined)} times
  * @returns {string | undefined}
  */
-export const latest = (...times) => times.filter((time) => time !== undefined).sort().at(-1)
+export const latest = (...times) =>
+  times
+    .filter((time) => time !== undefined)
+    .sort()
+    .at(-1)
 
 /**
  * The first of some ISO times.

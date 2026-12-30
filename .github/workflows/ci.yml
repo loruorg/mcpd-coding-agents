@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A new version of Claude Code or Codex can change its session file.
+  schedule:
+    - cron: "17 5 * * 1"
 permissions:
   contents: read
 concurrency:
@@ -48,4 +51,30 @@ jobs:
       - run: npm test
         env:
           MCPD_TEST_ENDPOINT: http://127.0.0.1:${{ job.services.mcpd.ports['4317'] }}
-          MCPD_REQUIRE_LIVE: '1'
+          MCPD_REQUIRE_LIVE: "1"
+  e2e:
+    name: The real ${{ matrix.tool }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tool: claude
+            package: "@anthropic-ai/claude-code"
+          - tool: codex
+            package: "@openai/codex"
+    services:
+      mcpd:
+        image: ghcr.io/loruorg/mcpd
+        ports:
+          - 4317
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm install --global ${{ matrix.package }}
+      - run: node test/e2e/run.js ${{ matrix.tool }}
+        env:
+          MCPD_TEST_ENDPOINT: http://127.0.0.1:${{ job.services.mcpd.ports['4317'] }}
