@@ -105,6 +105,10 @@ const usageOf = (row) => {
   const write = asCount(usage['cache_creation_input_tokens'])
   const output = asCount(usage['output_tokens'])
   const writes = asObject(usage['cache_creation'])
+  const short = asCount(writes?.['ephemeral_5m_input_tokens'])
+  const long = asCount(writes?.['ephemeral_1h_input_tokens'])
+  // mcpd bills each count, so the total may hold only what the other two do not.
+  const rest = write === undefined ? undefined : Math.max(0, write - (short ?? 0) - (long ?? 0))
   // Anthropic counts the cached tokens apart, and mcpd wants the whole prompt.
   const input = text === undefined ? undefined : text + (read ?? 0) + (write ?? 0)
   return compact({
@@ -114,9 +118,9 @@ const usageOf = (row) => {
     input_details: compact({
       text,
       cache_read: read,
-      cache_write: write,
-      cache_write_5m: asCount(writes?.['ephemeral_5m_input_tokens']),
-      cache_write_1h: asCount(writes?.['ephemeral_1h_input_tokens']),
+      cache_write: rest === 0 && writes !== undefined ? undefined : rest,
+      cache_write_5m: short,
+      cache_write_1h: long,
     }),
     output_details: compact({
       reasoning: asCount(asObject(usage['output_tokens_details'])?.['thinking_tokens']),

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mcpd",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Records each Codex turn in mcpd, an open-source tracing server: the prompt, every model call with its tokens, every command and tool call, and the sub-agents.",
   "author": {
     "name": "mcpd",

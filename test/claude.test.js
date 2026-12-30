@@ -39,12 +39,18 @@ test('records a turn as an agent with its model calls and tool calls', async () 
   assert.equal(first?.finish_reason, 'tool_use')
 })
 
-test('counts the cached tokens into the prompt and keeps them apart too', async () => {
-  const call = (await record('invoice')).find((span) => span.kind === 'model_generation')
-  const { input_tokens: input, input_details: details } = call?.usage ?? {}
-  assert.equal(input, (details?.text ?? 0) + (details?.cache_read ?? 0) + (details?.cache_write ?? 0))
-  assert.equal(details?.cache_read, 18_000)
-  assert.ok((details?.cache_write ?? 0) > 0)
+test('counts each token of the prompt once, with the cached ones apart', async () => {
+  const calls = (await record('invoice')).filter((span) => span.kind === 'model_generation')
+  for (const { usage } of calls) {
+    // mcpd adds up the price of every count, so two that overlap cost twice.
+    const counts = Object.values(usage?.input_details ?? {})
+    assert.equal(
+      counts.reduce((sum, count) => sum + count, 0),
+      usage?.input_tokens,
+    )
+  }
+  assert.equal(calls[0]?.usage?.input_details?.cache_read, 18_000)
+  assert.ok((calls[0]?.usage?.input_details?.cache_write_5m ?? 0) > 0)
 })
 
 test('starts a model call when the request went out, not when the answer came', async () => {
@@ -126,6 +132,13 @@ test('marks a turn that the user stopped, and one whose request failed', async (
     message: 'API Error: 400 The stub refuses this request.',
     kind: 'api_error',
   })
+})
+
+test('keeps the total of the cache writes when Claude Code does not split it', async () => {
+  const row = answers('Hi')
+  const usage = { input_tokens: 1, cache_creation_input_tokens: 5, output_tokens: 2 }
+  const spans = await recordRows([says('Hello', { promptId: 'p1' }), { ...row, message: { ...row.message, usage } }])
+  assert.deepEqual(spans[1]?.usage?.input_details, { text: 1, cache_write: 5 })
 })
 
 test('says who denied a tool call', async () => {
