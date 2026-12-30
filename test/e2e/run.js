@@ -140,24 +140,35 @@ const claude = async () => {
     await sleep(500)
     await tmux('send-keys', '-t', 'main', 'Enter')
   }
+  const screen = async () => (await tmux('capture-pane', '-p', '-t', 'main')).stdout
+  const see = async (/** @type {string} */ words) => {
+    for (let n = 0; n < 60; n += 1) {
+      if ((await screen()).includes(words)) return
+      await sleep(1_000)
+    }
+    throw new Error(`Claude Code does not show "${words}".`)
+  }
   const allowed = "--allowedTools 'Bash(node --test)' 'Bash(cat:*)'"
   const command = `claude --model claude-sonnet-5-5 --permission-mode acceptEdits ${allowed}`
   await tmux('new-session', '-d', '-s', 'main', '-x', '150', '-y', '45', '-c', project, command)
   try {
-    await sleep(12_000)
+    await see('accept edits on')
+    await sleep(1_000)
     await say(FIX)
     await runWith('invoice total', 11)
     await say(FEE)
     await runWith('late fee', 8)
     await say('Please answer slowly.')
-    await sleep(4_000)
-    // The first one closes the pane with the changed files.
-    await tmux('send-keys', '-t', 'main', 'Escape')
-    await sleep(2_000)
-    await tmux('send-keys', '-t', 'main', 'Escape')
+    await see('word word')
+    // The first press can close the pane with the changed files.
+    for (let n = 0; n < 5 && !(await screen()).includes('Interrupted'); n += 1) {
+      await tmux('send-keys', '-t', 'main', 'Escape')
+      await sleep(1_500)
+    }
+    await see('Interrupted')
     await runWith('slowly', 1)
   } catch (error) {
-    console.error((await tmux('capture-pane', '-p', '-t', 'main')).stdout)
+    console.error(await screen())
     throw error
   } finally {
     await tmux('kill-server')
