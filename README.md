@@ -14,7 +14,7 @@ You need Claude Code 2.1.326 or later. The plugin runs inside Claude Code and ne
 1. Start an mcpd, if you have none:
 
    ```sh
-   docker run --rm -p 4317:4317 ghcr.io/loruorg/mcpd
+   docker run -d --name mcpd -p 127.0.0.1:4317:4317 -v mcpd-data:/data ghcr.io/loruorg/mcpd
    ```
 
 2. Install the plugin in a Claude Code session:
