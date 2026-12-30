@@ -41,7 +41,7 @@ for (const { name, reader } of [
       { ...SETTINGS, endpoint: endpoint ?? '', project },
     )
     await recorder.follow(basename(path), path, true)
-    const sent = await recorder.record(basename(path), false)
+    const { sent } = await recorder.record(basename(path), false)
     const { traces } = await get(`traces?project=${project}`)
     assert.ok(Array.isArray(traces))
     assert.equal(traces.length, 1)
