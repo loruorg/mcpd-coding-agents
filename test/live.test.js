@@ -46,7 +46,12 @@ for (const { name, reader } of [
     assert.ok(Array.isArray(traces))
     assert.equal(traces.length, 1)
     assert.equal(traces[0].span_count, sent)
-    assert.equal(traces[0].error_count, 1)
+    // The command that failed marks its step, and the turn went on.
+    assert.equal(traces[0].status, 'ok')
+    assert.equal(traces[0].error_count, 0)
+    const { spans } = await get(`traces/${traces[0].trace_id}?project=${project}`)
+    assert.ok(Array.isArray(spans))
+    assert.equal(spans.filter((span) => span.outcome === 'failed').length, 1)
     assert.ok(traces[0].cost.total_cost > 0)
   })
 }
