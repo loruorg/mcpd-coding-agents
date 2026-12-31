@@ -17,6 +17,14 @@ const ROLLOUT = join(
   'rollout-2026-12-30T20-28-59-01a2c7c8-8ce8-76f3-958b-9d2ef104a719.jsonl',
 )
 
+const isWindows = process.platform === 'win32'
+
+/** The command that `hooks.json` names for this system. @type {[string, string[]]} */
+const HOOK = isWindows ? ['node', [join(ROOT, 'codex', 'hook.js')]] : ['sh', [join(ROOT, 'codex', 'hook.sh')]]
+
+/** What a program needs to start at all. Node opens no socket on Windows without the system folder. */
+const SYSTEM = { PATH: process.env['PATH'], ...(isWindows && { SystemRoot: process.env['SystemRoot'] }) }
+
 let home = ''
 before(async () => {
   home = await mkdtemp(join(tmpdir(), 'mcpd-codex-'))
@@ -33,8 +41,8 @@ after(() => rm(home, { recursive: true, force: true }))
 const runHook = async (name, event, env = {}) => {
   const data = join(home, name)
   await mkdir(data, { recursive: true })
-  const child = spawn('sh', [join(ROOT, 'codex', 'hook.sh')], {
-    env: { PATH: process.env['PATH'], PLUGIN_ROOT: ROOT, PLUGIN_DATA: data, CODEX_HOME: data, ...env },
+  const child = spawn(...HOOK, {
+    env: { ...SYSTEM, PLUGIN_ROOT: ROOT, PLUGIN_DATA: data, CODEX_HOME: data, ...env },
   })
   child.stdin.end(JSON.stringify({ session_id: 's1', transcript_path: ROLLOUT, ...event }))
   const [output] = await Promise.all([text(child.stdout), once(child, 'exit')])
@@ -108,7 +116,8 @@ test('starts nothing for a model request that went well', async () => {
   await assert.rejects(readFile(join(home, 'quiet', 'sessions', 's1.json')))
 })
 
-test('says what is missing when there is no Node', async () => {
+// On Windows the hook is Node itself, so Codex reports a missing one.
+test('says what is missing when there is no Node', { skip: isWindows }, async () => {
   const bin = join(home, 'bin')
   await mkdir(bin)
   await symlink('/bin/cat', join(bin, 'cat'))

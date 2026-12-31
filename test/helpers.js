@@ -77,7 +77,7 @@ export const loadFixture = async (name) => {
   for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue
     const path = join(entry.parentPath, entry.name)
-    files[`/home/dev/sessions${path.slice(root.length)}`] = await readFile(path, 'utf8')
+    files[`/home/dev/sessions${path.slice(root.length).replaceAll('\\', '/')}`] = await readFile(path, 'utf8')
   }
   return files
 }
