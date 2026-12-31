@@ -26,7 +26,7 @@ test('records a turn, with the commands of a script under the script', async () 
     '  exec tool_call ok',
     '    exec_command tool_call ok',
     '    exec_command tool_call ok',
-    '  exec_command tool_call error',
+    '  exec_command tool_call failed',
     '  exec_command tool_call ok',
     '  exec_command tool_call ok',
   ])
@@ -36,7 +36,7 @@ test('records a turn, with the commands of a script under the script', async () 
   assert.deepEqual(first?.usage?.input_details, { text: 2_010, cache_read: 8_040, cache_write: 0 })
   assert.equal(first?.usage?.input_tokens, 10_050)
   assert.equal(first?.usage?.output_details?.reasoning, 12)
-  assert.equal(spans.find((span) => span.status === 'error')?.error?.kind, 'exit_code_1')
+  assert.equal(spans.find((span) => span.error !== undefined)?.error?.kind, 'exit_code_1')
 })
 
 test('hangs a sub-agent under the call that started it', async () => {

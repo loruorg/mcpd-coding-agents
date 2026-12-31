@@ -316,7 +316,9 @@ const readTurn = async (turn, place, sessionId, context, onTool) => {
           parent_span_id: rootId,
           name: tool ?? name,
           kind: tool === undefined ? 'tool_call' : 'mcp_tool_call',
-          status: result === undefined ? 'cancelled' : isError ? 'error' : 'ok',
+          // The model reads a failed call and goes on. With `ok` and an `error`,
+          // mcpd marks the step as failed and not the turn.
+          status: result === undefined ? 'cancelled' : 'ok',
           start_time: begin,
           end_time: latest(begin, result === undefined ? undefined : timeOf(result.row)) ?? begin,
           is_root: false,

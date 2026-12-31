@@ -81,7 +81,7 @@ Some things to know when you read a run:
 
 - The input of a model call is what was added since the last one. The whole context would be stored again at each call. The token counts are those of the whole context.
 - The system prompt, `CLAUDE.md`, `AGENTS.md` and tool definitions are not recorded.
-- mcpd counts a run as failed when one of its tool calls failed, also when the agent went on and solved it.
+- A command or tool call that failed is marked as failed with its error. The run fails only when the turn itself failed, because an agent reads a failed command and goes on.
 - One text keeps 60,000 characters, its beginning and its end. Images are left out.
 - Only turns that begin after the installation are recorded.
 

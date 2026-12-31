@@ -23,7 +23,7 @@ test('records a turn as an agent with its model calls and tool calls', async () 
     '  Read tool_call ok',
     '  Bash tool_call ok',
     '  chat claude-opus-5-5 model_generation ok',
-    '  Bash tool_call error',
+    '  Bash tool_call failed',
     '  chat claude-opus-5-5 model_generation ok',
     '  Edit tool_call ok',
     '  chat claude-opus-5-5 model_generation ok',
@@ -64,7 +64,7 @@ test('starts a model call when the request went out, not when the answer came', 
 })
 
 test('puts the failed command into the error of its tool call', async () => {
-  const failed = (await record('invoice')).find((span) => span.status === 'error')
+  const failed = (await record('invoice')).find((span) => span.error !== undefined)
   assert.equal(failed?.error?.kind, 'tool_error')
   assert.match(failed?.error?.message ?? '', /Exit code 1/)
 })
@@ -146,7 +146,7 @@ test('keeps the total of the cache writes when Claude Code does not split it', a
 
 test('says who denied a tool call', async () => {
   const denied = (await record('denied')).find((span) => span.name === 'Bash')
-  assert.equal(denied?.status, 'error')
+  assert.equal(denied?.status, 'ok', 'a refusal does not fail the turn')
   assert.match(denied?.error?.kind ?? '', /^denied_by_/)
 })
 

@@ -1,7 +1,7 @@
 {
   "name": "mcpd",
   "displayName": "mcpd",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Records each Claude Code turn in mcpd, an open-source tracing server: the prompt, every model call with its tokens, every tool call with its input and output, and the sub-agents.",
   "author": {
     "name": "mcpd",

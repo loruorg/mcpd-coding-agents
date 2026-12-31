@@ -118,7 +118,9 @@ export const outline = (spans) => {
   const walk = (parent, depth) => {
     for (const span of spans) {
       if (span.parent_span_id !== parent) continue
-      lines.push(`${'  '.repeat(depth)}${span.name} ${span.kind} ${span.status}`)
+      lines.push(
+        `${'  '.repeat(depth)}${span.name} ${span.kind} ${span.error !== undefined && span.status === 'ok' ? 'failed' : span.status}`,
+      )
       walk(span.span_id, depth + 1)
     }
   }

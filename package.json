@@ -1,6 +1,6 @@
 {
   "name": "mcpd-coding-agents",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "Plugins that record coding agent sessions in mcpd.",
