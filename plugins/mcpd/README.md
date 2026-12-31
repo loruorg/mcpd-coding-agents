@@ -14,7 +14,7 @@ It sends to `http://localhost:4317` until you set another address with `/plugin 
 
 In Claude Code, the plugin is one module, `hooks/register.js`. It acts at the start and the end of a session and of each turn. After a turn, it reads the new lines of the session file and the files of its sub-agents under your Claude Code folder. It keeps its place in each session file in the plugin's own store. It starts no other program.
 
-In Codex, `codex/hook.sh` runs at the same moments and when a model request failed. It starts `codex/record.js` with your Node.js as a separate process, which reads the rollout file of the session. It keeps its place in the data folder that Codex gives the plugin, and reads its settings from `~/.codex/mcpd.json`.
+In Codex, `codex/hook.sh` (on Windows, `codex/hook.js`) runs at the same moments and when a model request failed. It starts `codex/record.js` with your Node.js as a separate process, which reads the rollout file of the session. It keeps its place in the data folder that Codex gives the plugin, and reads its settings from `~/.codex/mcpd.json`.
 
 Both send what they read to one address: the mcpd that you set, at `/v1/ingest`, with your ingest key. Nothing goes to anybody else, and there is no telemetry.
 

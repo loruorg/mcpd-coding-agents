@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { readCodex } from '../recorder/codex.js'
@@ -60,7 +60,9 @@ const [, , event, sessionId, path, source = ''] = process.argv
 const data = process.env['PLUGIN_DATA']
 if (event !== undefined && sessionId !== undefined && path !== undefined && data) {
   try {
-    if (await record(data, event, sessionId, path, source)) await clearNotice(data)
+    // The recorder splits paths at "/", which Windows takes too.
+    const file = path.replaceAll(sep, '/')
+    if (await record(data, event, sessionId, file, source)) await clearNotice(data)
   } catch (error) {
     await leaveNotice(data, error instanceof Error ? error.message : String(error))
   }
