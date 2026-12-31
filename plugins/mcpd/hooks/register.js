@@ -71,7 +71,9 @@ const hostOf = ($, timeout) => ({
  * @param {string} sessionId
  */
 const findTranscript = async ($, sessionId) => {
-  const home = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')) ?? ''
+  // On Windows, HOME can name another folder than the one that Claude Code uses.
+  const isWindows = (await $.env.get('OS')) === 'Windows_NT'
+  const home = isWindows ? await $.env.get('USERPROFILE') : await $.env.get('HOME')
   const root = `${(await $.env.get('CLAUDE_CONFIG_DIR')) ?? `${home}/.claude`}/projects`
   const folder = (await $.session.root()).replace(/[^a-zA-Z0-9]/g, '-')
   const expected = `${root}/${folder}/${sessionId}.jsonl`

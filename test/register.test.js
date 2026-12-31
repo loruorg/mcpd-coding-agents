@@ -9,6 +9,7 @@ import { createHost, loadFixture, outline } from './helpers.js'
  */
 
 const SESSION = '9d4cf13a-6fce-4423-95f2-5d4d52442337'
+const UNIX = { root: '/work/pedal-hire', env: { HOME: '/home/dev' } }
 let copies = 0
 
 /**
@@ -16,8 +17,9 @@ let copies = 0
  *
  * @param {Record<string, string>} files
  * @param {Record<string, string | boolean>} [options]
+ * @param {{ root: string, env: Record<string, string> }} [machine]
  */
-const start = async (files, options = {}) => {
+const start = async (files, options = {}, machine = UNIX) => {
   const world = createHost(files)
   /** @type {Map<string, unknown>} */
   const store = new Map()
@@ -44,7 +46,7 @@ const start = async (files, options = {}) => {
     env: {
       get: async (name) => {
         lastCall = performance.now()
-        return name === 'HOME' ? '/home/dev' : undefined
+        return machine.env[name]
       },
     },
     fs: {
@@ -60,7 +62,7 @@ const start = async (files, options = {}) => {
       },
     },
     http: { fetch: async (url, init) => world.host.post(url, init.headers, init.body) },
-    session: { id: async () => sessionId, root: async () => '/work/pedal-hire' },
+    session: { id: async () => sessionId, root: async () => machine.root },
     store: {
       get: async (key) => {
         lastCall = performance.now()
@@ -134,6 +136,18 @@ test('follows the new session after /clear, and finds a file in another folder',
   files['/home/dev/.claude/projects/-elsewhere/next.jsonl'] = await turn()
   await world.fire('turn.complete', { turnId: 't2' })
   assert.equal(world.spans[0]?.correlation.session_id, 'next')
+})
+
+test('finds the file on Windows, also when HOME is another folder', async () => {
+  const env = { OS: 'Windows_NT', HOME: 'H:\\unix', USERPROFILE: 'C:\\Users\\Zoë Bell' }
+  const file = `${env.USERPROFILE}/.claude/projects/C--work-pedal-hire/${SESSION}.jsonl`
+  /** @type {Record<string, string>} */
+  const files = {}
+  const world = await start(files, {}, { root: 'C:\\work\\pedal-hire', env })
+  await world.fire('session.start')
+  files[file] = await turn()
+  await world.fire('turn.complete', { turnId: 't1' })
+  assert.equal(world.spans.length, 11)
 })
 
 test('says once what is wrong, and goes on', async () => {
