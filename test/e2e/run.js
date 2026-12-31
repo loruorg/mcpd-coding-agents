@@ -3,12 +3,13 @@ import { execFile, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, readdir, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { outline } from '../helpers.js'
 import { startStub } from './stub.js'
+import { openTerminal } from './terminal.js'
 
 /**
  * Runs the real Claude Code or Codex, with the plugin installed from this
@@ -17,6 +18,9 @@ import { startStub } from './stub.js'
  */
 
 const run = promisify(execFile)
+const isWindows = process.platform === 'win32'
+/** On Windows, the folder of the .exe must be on the PATH: Node starts no .cmd file. @param {string} name */
+const fileOf = (name) => (isWindows ? `${name}.exe` : name)
 const REPO = join(import.meta.dirname, '..', '..')
 const tool = process.argv[2]
 const endpoint = process.env['MCPD_TEST_ENDPOINT']
@@ -24,7 +28,8 @@ if ((tool !== 'claude' && tool !== 'codex') || endpoint === undefined) {
   throw new Error('Usage: MCPD_TEST_ENDPOINT=http://localhost:4317 node test/e2e/run.js claude|codex')
 }
 
-const folder = await realpath(await mkdtemp(join(tmpdir(), 'mcpd-e2e-')))
+// The space finds a path that lacks its quotes.
+const folder = await realpath(await mkdtemp(join(tmpdir(), 'mcpd e2e-')))
 const project = join(folder, 'pedal-hire')
 const home = join(folder, 'home')
 await mkdir(join(project, 'src'), { recursive: true })
@@ -122,56 +127,51 @@ const claude = async () => {
   const settings = {
     hasCompletedOnboarding: true,
     theme: 'dark',
-    projects: { [project]: { hasTrustDialogAccepted: true } },
+    projects: { [project.replaceAll(sep, '/')]: { hasTrustDialogAccepted: true } },
   }
   await writeFile(join(home, '.claude.json'), JSON.stringify(settings))
   Object.assign(env, {
-    CLAUDE_CONFIG_DIR: home,
+    // Windows programs that come from Unix set HOME to a folder that Claude Code does not use.
+    HOME: isWindows ? project : home,
+    USERPROFILE: home,
     ANTHROPIC_BASE_URL: stub.url,
     ANTHROPIC_AUTH_TOKEN: 'stub',
     DISABLE_AUTOUPDATER: '1',
     DISABLE_TELEMETRY: '1',
   })
-  await run('claude', ['plugin', 'marketplace', 'add', REPO], { env })
-  await run('claude', ['plugin', 'install', 'mcpd@mcpd'], { env })
-  const tmux = (/** @type {string[]} */ ...args) => run('tmux', ['-L', name, ...args], { env })
+  await run(fileOf('claude'), ['plugin', 'marketplace', 'add', REPO], { env })
+  await run(fileOf('claude'), ['plugin', 'install', 'mcpd@mcpd'], { env })
+  const settled = ['--model', 'claude-sonnet-5-5', '--permission-mode', 'acceptEdits']
+  const args = [...settled, '--allowedTools', 'Bash(node --test)', 'Bash(cat:*)']
+  const terminal = openTerminal(fileOf('claude'), args, { cwd: project, env })
   const say = async (/** @type {string} */ words) => {
-    await tmux('send-keys', '-t', 'main', '-l', words)
+    terminal.press(words)
     await sleep(500)
-    await tmux('send-keys', '-t', 'main', 'Enter')
+    terminal.press('\r')
   }
-  const screen = async () => (await tmux('capture-pane', '-p', '-t', 'main')).stdout
-  const see = async (/** @type {string} */ words) => {
-    for (let n = 0; n < 60; n += 1) {
-      if ((await screen()).includes(words)) return
-      await sleep(1_000)
-    }
-    throw new Error(`Claude Code does not show "${words}".`)
-  }
-  const allowed = "--allowedTools 'Bash(node --test)' 'Bash(cat:*)'"
-  const command = `claude --model claude-sonnet-5-5 --permission-mode acceptEdits ${allowed}`
-  await tmux('new-session', '-d', '-s', 'main', '-x', '150', '-y', '45', '-c', project, command)
   try {
-    await see('accept edits on')
+    await terminal.see('accept edits on')
     await sleep(1_000)
     await say(FIX)
     await runWith('invoice total', 11)
     await say(FEE)
     await runWith('late fee', 8)
     await say('Please answer slowly.')
-    await see('word word')
+    // On Windows, Claude Code shows no words before the answer is complete.
+    for (let n = 0; n < 60 && !stub.isTalking(); n += 1) await sleep(1_000)
+    await sleep(1_000)
     // The first press can close the pane with the changed files.
-    for (let n = 0; n < 5 && !(await screen()).includes('Interrupted'); n += 1) {
-      await tmux('send-keys', '-t', 'main', 'Escape')
+    for (let n = 0; n < 5 && !terminal.read().includes('Interrupted'); n += 1) {
+      terminal.press('\x1b')
       await sleep(1_500)
     }
-    await see('Interrupted')
+    await terminal.see('Interrupted')
     await runWith('slowly', 1)
   } catch (error) {
-    console.error(await screen())
+    console.error(terminal.read())
     throw error
   } finally {
-    await tmux('kill-server')
+    await terminal.close()
   }
 }
 
@@ -191,16 +191,16 @@ name = "Stub"
 base_url = "${stub.url}/v1"
 wire_api = "responses"
 env_key = "STUB_KEY"
-[projects."${project}"]
+[projects.${JSON.stringify(project)}]
 trust_level = "trusted"
 `,
   )
-  await run('codex', ['plugin', 'marketplace', 'add', REPO], { env })
-  await run('codex', ['plugin', 'add', 'mcpd@mcpd'], { env })
+  await run(fileOf('codex'), ['plugin', 'marketplace', 'add', REPO], { env })
+  await run(fileOf('codex'), ['plugin', 'add', 'mcpd@mcpd'], { env })
   for (const words of [FIX, FEE]) {
     // Nobody is there to review the hooks, and they are this repository's own.
     const args = ['exec', '--dangerously-bypass-hook-trust', words]
-    const child = spawn('codex', args, { cwd: project, env, stdio: ['ignore', 'inherit', 'inherit'] })
+    const child = spawn(fileOf('codex'), args, { cwd: project, env, stdio: ['ignore', 'inherit', 'inherit'] })
     assert.deepEqual(await once(child, 'exit'), [0, null])
   }
 }
@@ -225,7 +225,7 @@ try {
   assert.match(caller?.name ?? '', /^(Agent|spawn_agent)$/)
   assert.ok(fee.spans.some((span) => span.parent_span_id === helper?.span_id && span.kind === 'tool_call'))
   if (tool === 'claude') assert.equal((await runWith('slowly', 1)).root.status, 'cancelled')
-  const { stdout } = await run(tool, ['--version'], { env })
+  const { stdout } = await run(fileOf(tool), ['--version'], { env })
   console.log(`${stdout.trim()}: every run is in mcpd as expected.`)
 } finally {
   stub.close()

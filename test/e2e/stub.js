@@ -76,6 +76,7 @@ const streamTo = (response) => {
 }
 
 let count = 0
+let isTalking = false
 
 /**
  * @param {{ model: string, tools?: unknown[], messages: { role: string, content: unknown }[] }} request
@@ -129,6 +130,7 @@ const answerAnthropic = async (request, response, project) => {
   let index = 0
   if (step.say) {
     send('content_block_start', { index, content_block: { type: 'text', text: '' } })
+    if (step.slow) isTalking = true
     for (const word of step.say.split(/(?<=\s)/)) {
       if (response.destroyed) return
       send('content_block_delta', { index, delta: { type: 'text_delta', text: word } })
@@ -224,7 +226,8 @@ const answerOpenAI = async (request, response) => {
 
 /**
  * @param {string} project the folder that the agent works in
- * @returns {Promise<{ url: string, close: () => void }>}
+ * @returns {Promise<{ url: string, isTalking: () => boolean, close: () => void }>} `isTalking` tells that
+ *   the slow answer has started
  */
 export const startStub = async (project) => {
   const server = createServer(async (request, response) => {
@@ -241,5 +244,9 @@ export const startStub = async (project) => {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)))
   const address = server.address()
   if (address === null || typeof address !== 'object') throw new Error('The stub has no port.')
-  return { url: `http://127.0.0.1:${address.port}`, close: () => server.close() }
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    isTalking: () => isTalking,
+    close: () => server.close(),
+  }
 }

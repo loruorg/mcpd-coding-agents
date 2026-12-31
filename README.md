@@ -120,7 +120,7 @@ npm run types
 npm test
 ```
 
-`MCPD_TEST_ENDPOINT=http://localhost:4317 npm test` also sends the sample sessions to a running mcpd. With the same variable, `npm run e2e claude` and `npm run e2e codex` install the plugin into the real tool and run it against a stub of the model. The first one needs tmux. CI runs all of them, once a week with the newest version of each tool.
+`MCPD_TEST_ENDPOINT=http://localhost:4317 npm test` also sends the sample sessions to a running mcpd. With the same variable, `npm run e2e claude` and `npm run e2e codex` install the plugin into the real tool and run it against a stub of the model. On Windows, first put the folders of `claude.exe` and `codex.exe` on the `PATH`. CI runs all of them, once a week with the newest version of each tool.
 
 To try a change in Claude Code, start it with `claude --plugin-dir plugins/mcpd`.
 
